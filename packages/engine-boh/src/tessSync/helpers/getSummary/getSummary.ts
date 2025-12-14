@@ -34,14 +34,15 @@ function getSnapshotsDir({ tmpDir }: { tmpDir: string }): string {
   }
 
   const configContent = fs.readFileSync(tempConfigPath, 'utf8');
-  const config = JSON.parse(configContent);
+  const config = JSON.parse(configContent) as { baselineDir?: string } | null;
 
-  const hasBaselineDir = config && config.baselineDir;
+  const hasBaselineDir = config && typeof config.baselineDir === 'string';
   if (!hasBaselineDir) {
     return defaultDir;
   }
 
-  return path.join(tmpDir, config.baselineDir);
+  const baselineDir = config.baselineDir as string;
+  return path.join(tmpDir, baselineDir);
 }
 
 /**

@@ -38,12 +38,14 @@ function checkPortAvailability({ port }: { port: number }): boolean {
     return false;
   } catch (error: unknown) {
     // lsof returns 1 when port is free, other errors are real
-    const isPortFree =
-      error &&
-      typeof error === 'object' &&
-      'status' in error &&
-      (error as { status: number }).status === 1;
-    return isPortFree;
+    const isErrorObject = error && typeof error === 'object' && 'status' in error;
+    if (!isErrorObject) {
+      return false;
+    }
+
+    const errorStatus = (error as { status: number }).status;
+    const hasPortFreeStatus = errorStatus === 1;
+    return hasPortFreeStatus;
   }
 }
 

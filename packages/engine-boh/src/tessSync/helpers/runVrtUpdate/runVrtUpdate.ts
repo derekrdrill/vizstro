@@ -1,13 +1,14 @@
 import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import type { PlaywrightConfig, TempConfig } from '../types';
 
 /**
  * Runs VRT update against the temp Storybook.
  * Uses Vizstro's own tessDiff implementation (will be implemented next).
  * For now, uses Playwright directly with Vizstro's configuration.
  */
-async function runVrtUpdate({ port, tmpDir }: { tmpDir: string; port: number }): Promise<void> {
+async function runVrtUpdate({ port, tmpDir }: { port: number; tmpDir: string }): Promise<void> {
   console.log(`[vizstro-baseline] Running VRT update`);
 
   // TODO: Once tessDiff is implemented, use it here instead
@@ -35,11 +36,6 @@ async function runVrtUpdate({ port, tmpDir }: { tmpDir: string; port: number }):
 /**
  * Gets the temp tree config if it exists.
  */
-type TempConfig = {
-  baselineDir?: string;
-  [key: string]: unknown;
-};
-
 function getTempConfig({ tmpDir }: { tmpDir: string }): TempConfig | null {
   const tempConfigPath = path.join(tmpDir, 'vizstro.config.json');
   const hasConfig = fs.existsSync(tempConfigPath);
@@ -55,7 +51,7 @@ function getTempConfig({ tmpDir }: { tmpDir: string }): TempConfig | null {
 /**
  * Gets the baseline directory path from config or defaults.
  */
-function getBaselineDir({ config, tmpDir }: { tmpDir: string; config: TempConfig | null }): string {
+function getBaselineDir({ config, tmpDir }: { config: TempConfig | null; tmpDir: string }): string {
   const defaultBaselineDir = path.join(tmpDir, 'vizstro', 'baselines');
 
   if (!config || !config.baselineDir) {
@@ -89,20 +85,6 @@ function ensureDirectoriesExist({
 /**
  * Creates a Playwright config for Vizstro's test execution.
  */
-type PlaywrightConfig = {
-  outputDir: string;
-  snapshotDir: string;
-  snapshotPathTemplate: string;
-  testDir: string;
-  testMatch: string;
-  projects: Array<{
-    name: string;
-    use: {
-      viewport: { width: number; height: number };
-    };
-  }>;
-};
-
 function createPlaywrightConfig({
   baselineDir,
   testResultsDir,
@@ -136,8 +118,8 @@ function writePlaywrightConfig({
   config,
   tmpDir,
 }: {
-  tmpDir: string;
   config: PlaywrightConfig;
+  tmpDir: string;
 }): string {
   const configPath = path.join(tmpDir, 'playwright.config.vizstro.js');
   const configContent = `module.exports = ${JSON.stringify(config, null, 2)};`;
@@ -154,9 +136,9 @@ function runPlaywrightTests({
   port,
   tmpDir,
 }: {
-  tmpDir: string;
   configPath: string;
   port: number;
+  tmpDir: string;
 }): void {
   execSync(`npx playwright test --config="${configPath}" --update-snapshots`, {
     cwd: tmpDir,
@@ -167,5 +149,7 @@ function runPlaywrightTests({
     stdio: 'inherit',
   });
 }
+
+export default runVrtUpdate;
 
 export default runVrtUpdate;

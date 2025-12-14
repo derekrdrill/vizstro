@@ -3,13 +3,16 @@ import { tmpdir } from 'os';
 import path from 'path';
 import simpleGit from 'simple-git';
 import { readConfig } from '@vizstro/core/src/chefVizConfig';
-import exportBaselineTree from './exportBaselineTree/exportBaselineTree';
-import getSummary from './getSummary/getSummary';
-import installDependencies from './installDependencies/installDependencies';
-import runVrtUpdate from './runVrtUpdate/runVrtUpdate';
-import startStorybook from './startStorybook/startStorybook';
-import syncArtifacts from './syncArtifacts/syncArtifacts';
-import validatePrereqs from './validatePrereqs/validatePrereqs';
+import {
+  exportBaselineTree,
+  getSummary,
+  installDependencies,
+  runVrtUpdate,
+  startStorybook,
+  syncArtifacts,
+  validatePrereqs,
+} from './helpers';
+import type { CleanupArgs } from './types';
 
 /**
  * Syncs baselines from a git reference (default: main) without switching branches.
@@ -41,7 +44,6 @@ async function tessSync({
     await validatePrereqs({
       baselineRef,
       git,
-      projectRoot,
       skipStatusCheck,
     });
 
@@ -92,7 +94,7 @@ async function tessSync({
 /**
  * Creates a cleanup function for temp directory and server process.
  */
-function createCleanup(): (args: { serverPid: number | null; tmpDir: string }) => Promise<void> {
+function createCleanup(): (args: CleanupArgs) => Promise<void> {
   return async ({ serverPid, tmpDir }) => {
     const hasServerPid = serverPid !== null;
     if (hasServerPid) {
@@ -118,7 +120,7 @@ function createCleanup(): (args: { serverPid: number | null; tmpDir: string }) =
 function setupCleanupHandlers({
   cleanup,
 }: {
-  cleanup: (args: { serverPid: number | null; tmpDir: string }) => Promise<void>;
+  cleanup: (args: CleanupArgs) => Promise<void>;
 }): void {
   // These handlers are best-effort; main cleanup happens in finally block
   process.on('SIGINT', () => {
