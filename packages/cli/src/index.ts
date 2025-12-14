@@ -23,11 +23,20 @@ program
   .option('--git-ref <string>', 'Set git reference for baseline sync')
   .action(config);
 
-program.command('sync').description('Sync baselines from main branch').action(sync);
+program
+  .command('sync')
+  .description('Sync baselines from main branch')
+  .option('--baseline-ref <ref>', 'Git reference to sync from (default: main)')
+  .option('--port <number>', 'Storybook port (default: 6006)')
+  .option('--skip-status-check', 'Skip git status check')
+  .option('--bistro-mode', 'Enable bistro mode output')
+  .action(sync);
 
 program
   .command('diff')
   .description('Run visual regression diff')
+  .option('--port <number>', 'Storybook port (default: 6006)')
+  .option('--update', 'Update snapshots instead of comparing')
   .option('--bistro-mode', 'Enable bistro mode output')
   .action(diff);
 
