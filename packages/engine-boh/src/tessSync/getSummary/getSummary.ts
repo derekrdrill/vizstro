@@ -1,0 +1,82 @@
+import fs from "fs";
+import path from "path";
+
+/**
+ * Gets a summary of the baseline sync operation.
+ */
+async function getSummary({
+  tmpDir,
+  baselineRef,
+  port,
+}: {
+  tmpDir: string;
+  baselineRef: string;
+  port: number;
+}): Promise<void> {
+  const snapshotsDir = getSnapshotsDir({ tmpDir });
+  const snapshotCount = countSnapshots({ snapshotsDir });
+
+  console.log(
+    `[vizstro-baseline] Baseline complete for ref=${baselineRef} (snapshots: ${snapshotCount}, port=${port})`,
+  );
+}
+
+/**
+ * Gets the snapshots directory from temp tree config.
+ */
+function getSnapshotsDir({ tmpDir }: { tmpDir: string }): string {
+  const tempConfigPath = path.join(tmpDir, "vizstro.config.json");
+  const defaultDir = path.join(tmpDir, "vizstro", "baselines");
+
+  const hasConfig = fs.existsSync(tempConfigPath);
+  if (!hasConfig) {
+    return defaultDir;
+  }
+
+  const configContent = fs.readFileSync(tempConfigPath, "utf8");
+  const config = JSON.parse(configContent);
+
+  const hasBaselineDir = config && config.baselineDir;
+  if (!hasBaselineDir) {
+    return defaultDir;
+  }
+
+  return path.join(tmpDir, config.baselineDir);
+}
+
+/**
+ * Counts all snapshot files recursively.
+ */
+function countSnapshots({ snapshotsDir }: { snapshotsDir: string }): number {
+  const hasSnapshotsDir = fs.existsSync(snapshotsDir);
+  if (!hasSnapshotsDir) {
+    return 0;
+  }
+
+  return countFilesRecursive({ dir: snapshotsDir });
+}
+
+/**
+ * Recursively counts files in a directory.
+ */
+function countFilesRecursive({ dir }: { dir: string }): number {
+  let count = 0;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    const isDirectory = entry.isDirectory();
+    const isFile = entry.isFile();
+
+    if (isDirectory) {
+      count += countFilesRecursive({ dir: fullPath });
+    } else if (isFile) {
+      count++;
+    }
+  }
+
+  return count;
+}
+
+export default getSummary;
+
