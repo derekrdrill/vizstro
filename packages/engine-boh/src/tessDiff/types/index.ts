@@ -5,6 +5,7 @@ import type { StoryData } from '@vizstro/shared/src/types';
  */
 type TessDiffOptions = {
   baselineDir?: string;
+  bistroMode?: boolean;
   port?: number;
   projectRoot?: string;
   stories?: StoryData[];

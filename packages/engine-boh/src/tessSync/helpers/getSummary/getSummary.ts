@@ -1,23 +1,30 @@
 import fs from 'fs';
 import path from 'path';
+import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
 
 /**
  * Gets a summary of the baseline sync operation.
  */
 async function getSummary({
   baselineRef,
+  bistroMode = false,
   port,
   tmpDir,
 }: {
-  tmpDir: string;
   baselineRef: string;
+  bistroMode?: boolean;
   port: number;
+  tmpDir: string;
 }): Promise<void> {
   const snapshotsDir = getSnapshotsDir({ tmpDir });
   const snapshotCount = countSnapshots({ snapshotsDir });
 
   console.log(
-    `[vizstro-baseline] Baseline complete for ref=${baselineRef} (snapshots: ${snapshotCount}, port=${port})`,
+    bistroFormatter.middle({
+      bistroMode,
+      emoji: '📦',
+      message: `Baseline complete for ref=${baselineRef} (snapshots: ${snapshotCount}, port=${port})`,
+    }),
   );
 }
 

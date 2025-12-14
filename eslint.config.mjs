@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
       '**/*.config.js',
       '**/*.config.mjs',
       '**/next-env.d.ts',
+      '**/out/**',
     ],
   },
   ...tseslint.configs.recommended,

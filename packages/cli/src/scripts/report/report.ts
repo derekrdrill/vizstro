@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import { getBistroMode } from '@vizstro/core/src/chefVizConfig';
 import generateReport from '@vizstro/engine-boh/src/diffanyReport';
+import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
 
 /**
  * Open the generated interactive diff report.
@@ -8,26 +10,77 @@ import generateReport from '@vizstro/engine-boh/src/diffanyReport';
  */
 async function report(): Promise<void> {
   try {
+    const bistroMode = getBistroMode({});
+
+    console.log(
+      bistroFormatter.start({
+        bistroMode,
+        character: 'diffany',
+        message: 'Preparing findings for presentation...',
+      }),
+    );
+
     // Generate diffs.json
-    await generateReport({});
+    await generateReport({ bistroMode });
 
     // Build and serve the Next.js report app
     const reportAppPath = path.join(__dirname, '../../../../engine-foh');
     const reportAppExists = fs.existsSync(reportAppPath);
 
     if (!reportAppExists) {
-      console.error('Report app not found. Please build the report app first.');
+      console.error(
+        bistroFormatter.error({
+          bistroMode,
+          character: 'diffany',
+          message: 'Report app not found. Please build the report app first.',
+        }),
+      );
       process.exit(1);
     }
 
+    console.log(
+      bistroFormatter.end({
+        bistroMode,
+        character: 'diffany',
+        message: 'Report generated successfully',
+      }),
+    );
+
     // For MVP, we'll just build and output instructions
     // In the future, we can serve it automatically
-    console.log('Report generated! Build the report app with:');
-    console.log(`  cd ${reportAppPath}`);
-    console.log('  pnpm build');
-    console.log('  pnpm start');
+    console.log(
+      bistroFormatter.middle({
+        bistroMode,
+        message: 'Build the report app with:',
+      }),
+    );
+    console.log(
+      bistroFormatter.middle({
+        bistroMode,
+        message: `  cd ${reportAppPath}`,
+      }),
+    );
+    console.log(
+      bistroFormatter.middle({
+        bistroMode,
+        message: '  pnpm build',
+      }),
+    );
+    console.log(
+      bistroFormatter.middle({
+        bistroMode,
+        message: '  pnpm start',
+      }),
+    );
   } catch (error) {
-    console.error('Error:', error instanceof Error ? error.message : error);
+    const bistroMode = getBistroMode({});
+    console.error(
+      bistroFormatter.error({
+        bistroMode,
+        character: 'diffany',
+        message: error instanceof Error ? error.message : String(error),
+      }),
+    );
     process.exit(1);
   }
 }

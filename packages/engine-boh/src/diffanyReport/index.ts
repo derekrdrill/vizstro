@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import { readConfig } from '@vizstro/core/src/chefVizConfig';
+import { getBistroMode, readConfig } from '@vizstro/core/src/chefVizConfig';
 import { VIZSTRO_DIFFS_JSON_FILENAME } from '@vizstro/shared/src/constants';
+import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
 import getStoryData from '@vizstro/shared/src/utils/getStoryData';
 import type { DiffResult } from '../tessDiff/types';
 import { addRemovedEntries, getSnapshotEntries } from './helpers';
@@ -16,13 +17,16 @@ import type { DiffEntry } from './types';
  * 2. File system scan of test-results directory (fallback)
  */
 async function diffanyReport({
+  bistroMode,
   diffResults,
   projectRoot = process.cwd(),
 }: {
+  bistroMode?: boolean;
   diffResults?: DiffResult[];
   projectRoot?: string;
 }): Promise<DiffEntry[]> {
   const config = readConfig({ projectRoot });
+  const finalBistroMode = bistroMode ?? getBistroMode({});
   const baselineDir = path.resolve(projectRoot, config.baselineDir);
   const resultsDir = path.join(projectRoot, 'test-results');
   const storyIndexPath =
@@ -30,8 +34,14 @@ async function diffanyReport({
 
   // If we have diffResults, use them directly (preferred)
   if (diffResults && diffResults.length > 0) {
+    logProgress({
+      bistroMode: finalBistroMode,
+      emoji: '📊',
+      message: `Processing ${diffResults.length} test results...`,
+    });
     return generateFromResults({
       baselineDir,
+      bistroMode: finalBistroMode,
       diffResults,
       projectRoot,
       resultsDir,
@@ -40,8 +50,14 @@ async function diffanyReport({
   }
 
   // Otherwise, scan file system (fallback)
+  logProgress({
+    bistroMode: finalBistroMode,
+    emoji: '🔍',
+    message: 'Scanning test-results directory for snapshots...',
+  });
   return generateFromFileSystem({
     baselineDir,
+    bistroMode: finalBistroMode,
     resultsDir,
     storyIndexPath,
   });
@@ -52,12 +68,14 @@ async function diffanyReport({
  */
 function generateFromResults({
   baselineDir,
+  bistroMode = false,
   diffResults,
   projectRoot,
   resultsDir,
   storyIndexPath,
 }: {
   baselineDir: string;
+  bistroMode?: boolean;
   diffResults: DiffResult[];
   projectRoot: string;
   resultsDir: string;
@@ -116,6 +134,7 @@ function generateFromResults({
   }
 
   // Add removed entries by comparing baseline with current stories
+  logProgress({ bistroMode, emoji: '🗑️', message: 'Checking for removed snapshots...' });
   const removedEntries = addRemovedEntries({
     baselineDir,
     entries,
@@ -132,10 +151,12 @@ function generateFromResults({
  */
 function generateFromFileSystem({
   baselineDir,
+  bistroMode = false,
   resultsDir,
   storyIndexPath,
 }: {
   baselineDir: string;
+  bistroMode?: boolean;
   resultsDir: string;
   storyIndexPath: string;
 }): DiffEntry[] {
@@ -155,6 +176,9 @@ function generateFromFileSystem({
   }
 
   const { entries } = getSnapshotEntries({ resultsDir, storyMetaById: storyMetaMap });
+  logProgress({ bistroMode, emoji: '📸', message: `Found ${entries.length} snapshot entries` });
+
+  logProgress({ bistroMode, emoji: '🗑️', message: 'Checking for removed snapshots...' });
   const removedEntries = addRemovedEntries({
     baselineDir,
     entries,
@@ -194,25 +218,61 @@ function writeDiffsJson({
  * Generates and writes diffs.json for the report.
  */
 async function generateReport({
+  bistroMode,
   diffResults,
   outputPath,
   projectRoot = process.cwd(),
 }: {
+  bistroMode?: boolean;
   diffResults?: DiffResult[];
   outputPath?: string;
   projectRoot?: string;
 }): Promise<DiffEntry[]> {
   const finalOutputPath =
     outputPath || path.join(projectRoot, 'test-results', VIZSTRO_DIFFS_JSON_FILENAME);
+  const finalBistroMode = bistroMode ?? getBistroMode({});
 
   const entries = await diffanyReport({
+    bistroMode: finalBistroMode,
     diffResults,
     projectRoot,
   });
 
+  logProgress({
+    bistroMode: finalBistroMode,
+    emoji: '💾',
+    message: `Writing diffs.json with ${entries.length} entries...`,
+  });
   writeDiffsJson({ entries, outputPath: finalOutputPath });
 
+  logProgress({
+    bistroMode: finalBistroMode,
+    emoji: '✨',
+    message: `Report metadata written to ${finalOutputPath}`,
+  });
+
   return entries;
+}
+
+/**
+ * Helper to log progress messages with consistent formatting.
+ */
+function logProgress({
+  bistroMode,
+  emoji,
+  message,
+}: {
+  bistroMode: boolean;
+  emoji?: string;
+  message: string;
+}): void {
+  console.log(
+    bistroFormatter.middle({
+      bistroMode,
+      emoji,
+      message,
+    }),
+  );
 }
 
 export default generateReport;

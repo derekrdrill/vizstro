@@ -1,6 +1,7 @@
 import { chromium, type Browser } from '@playwright/test';
 import pLimit from 'p-limit';
-import { readConfig } from '@vizstro/core/src/chefVizConfig';
+import { getBistroMode, readConfig } from '@vizstro/core/src/chefVizConfig';
+import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
 import getStoryData from '@vizstro/shared/src/utils/getStoryData';
 import type { StoryData } from '@vizstro/shared/src/types';
 import tessDependencyGraph from '../tessDependencyGraph';
@@ -16,17 +17,25 @@ import type { DiffResult, TessDiffOptions } from './types';
  */
 async function tessDiff({
   baselineDir,
+  bistroMode,
   port = 6006,
   projectRoot = process.cwd(),
   stories,
   update = false,
 }: TessDiffOptions = {}): Promise<DiffResult[]> {
   const config = readConfig({ projectRoot });
+  const finalBistroMode = bistroMode ?? getBistroMode({});
   const finalBaselineDir = baselineDir || config.baselineDir;
   const storybookPort = port || config.testSources.port || 6006;
 
   // Get all stories first
   const allStories = getStoriesToTest({ config, projectRoot, stories });
+
+  logProgress({
+    bistroMode: finalBistroMode,
+    emoji: '📚',
+    message: `Found ${allStories.length} stories to test`,
+  });
 
   // Apply dependency graph filtering if enabled and no explicit stories provided
   const storiesToTest = await getFilteredStories({
@@ -36,6 +45,15 @@ async function tessDiff({
     stories,
   });
 
+  const filteredCount = allStories.length - storiesToTest.length;
+  if (filteredCount > 0) {
+    logProgress({
+      bistroMode: finalBistroMode,
+      emoji: '🔍',
+      message: `Dependency graph filtered to ${storiesToTest.length} affected stories`,
+    });
+  }
+
   // Get worker count from config (already validated: free tier max 3, pro tier unlimited)
   const workerCount = config.parallelization.workers;
   const limit = pLimit(workerCount);
@@ -44,19 +62,31 @@ async function tessDiff({
   // Using a single browser instance is efficient - each story gets its own context for isolation
   const browser = await chromium.launch();
   const results: DiffResult[] = [];
+  let completedCount = 0;
+  const totalStories = storiesToTest.length;
 
   try {
     // Run stories in parallel with controlled concurrency
     // Each story runs in its own browser context for isolation (cookies, localStorage, etc.)
     const testPromises = storiesToTest.map(story =>
       limit(async () => {
-        return testStory({
+        const result = await testStory({
           baselineDir: finalBaselineDir,
           browser,
           port: storybookPort,
           story,
           update,
         });
+
+        completedCount++;
+        const storyName = story.name || story.id;
+        logProgress({
+          bistroMode: finalBistroMode,
+          emoji: '✅',
+          message: `Completed ${storyName} (${completedCount}/${totalStories})`,
+        });
+
+        return result;
       }),
     );
 
@@ -193,6 +223,27 @@ async function testStory({
     await page.close();
     await context.close();
   }
+}
+
+/**
+ * Helper to log progress messages with consistent formatting.
+ */
+function logProgress({
+  bistroMode,
+  emoji,
+  message,
+}: {
+  bistroMode: boolean;
+  emoji?: string;
+  message: string;
+}): void {
+  console.log(
+    bistroFormatter.middle({
+      bistroMode,
+      emoji,
+      message,
+    }),
+  );
 }
 
 export default tessDiff;

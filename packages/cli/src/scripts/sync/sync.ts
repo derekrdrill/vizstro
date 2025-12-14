@@ -1,4 +1,6 @@
+import { getBistroMode } from '@vizstro/core/src/chefVizConfig';
 import tessSync from '@vizstro/engine-boh/src/tessSync';
+import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
 
 type SyncOptions = {
   baselineRef?: string;
@@ -16,25 +18,39 @@ async function sync(options: SyncOptions): Promise<void> {
     const baselineRef = options.baselineRef || 'main';
     const storybookPort = options.port ? Number(options.port) : 6006;
     const skipStatusCheck = options.skipStatusCheck || false;
+    const bistroMode = getBistroMode({ cliOverride: options.bistroMode });
 
-    // TODO: Add bistro mode formatter when implemented
-    if (options.bistroMode) {
-      console.log('👨‍🍳 Chef Viz: Sous Tess is bringing in fresh ingredients...');
-    }
+    console.log(
+      bistroFormatter.start({
+        bistroMode,
+        character: 'tess',
+        message: 'Bringing in fresh ingredients from storage...',
+      }),
+    );
 
     await tessSync({
       baselineRef,
+      bistroMode,
       skipStatusCheck,
       storybookPort,
     });
 
-    if (options.bistroMode) {
-      console.log('👨‍🍳 Chef Viz: Baselines synced successfully!');
-    } else {
-      console.log('✔ Baselines synced successfully');
-    }
+    console.log(
+      bistroFormatter.end({
+        bistroMode,
+        character: 'tess',
+        message: 'Baselines synced successfully',
+      }),
+    );
   } catch (error) {
-    console.error('Error:', error instanceof Error ? error.message : error);
+    const bistroMode = getBistroMode({ cliOverride: options.bistroMode });
+    console.error(
+      bistroFormatter.error({
+        bistroMode,
+        character: 'tess',
+        message: error instanceof Error ? error.message : String(error),
+      }),
+    );
     process.exit(1);
   }
 }

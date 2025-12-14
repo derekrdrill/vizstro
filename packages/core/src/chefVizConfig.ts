@@ -91,4 +91,39 @@ function updateConfig({
   return updatedConfig;
 }
 
-export { readConfig, updateConfig };
+/**
+ * Gets bistro mode setting, with CLI override support.
+ * Reads from config by default, but CLI flag can override.
+ */
+function getBistroMode({
+  cliOverride,
+  projectRoot = process.cwd(),
+}: {
+  cliOverride?: boolean;
+  projectRoot?: string;
+}): boolean {
+  // CLI flag takes precedence
+  if (cliOverride !== undefined) {
+    return cliOverride;
+  }
+
+  // Otherwise, read from config
+  try {
+    const config = readConfig({ projectRoot });
+    return config.bistroMode;
+  } catch {
+    // If config doesn't exist, default to false (safer for CI)
+    // Check if we're in CI environment
+    const isCI = Boolean(
+      process.env.CI ||
+      process.env.CONTINUOUS_INTEGRATION ||
+      process.env.GITHUB_ACTIONS ||
+      process.env.GITLAB_CI ||
+      process.env.CIRCLECI,
+    );
+
+    return !isCI; // Default to true in local dev, false in CI
+  }
+}
+
+export { getBistroMode, readConfig, updateConfig };

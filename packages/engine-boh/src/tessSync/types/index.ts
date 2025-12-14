@@ -3,6 +3,7 @@
  */
 type TessSyncOptions = {
   baselineRef?: string;
+  bistroMode?: boolean;
   projectRoot?: string;
   skipStatusCheck?: boolean;
   storybookPort?: number;

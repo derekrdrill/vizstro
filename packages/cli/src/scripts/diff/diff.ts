@@ -1,4 +1,6 @@
+import { getBistroMode } from '@vizstro/core/src/chefVizConfig';
 import tessDiff from '@vizstro/engine-boh/src/tessDiff';
+import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
 
 type DiffOptions = {
   port?: string;
@@ -14,15 +16,18 @@ async function diff(options: DiffOptions): Promise<void> {
   try {
     const port = options.port ? Number(options.port) : undefined;
     const update = options.update || false;
+    const bistroMode = getBistroMode({ cliOverride: options.bistroMode });
 
-    // TODO: Add bistro mode formatter when implemented
-    if (options.bistroMode) {
-      console.log('👨‍🍳 Chef Viz: Sous Tess is running visual tests...');
-    } else {
-      console.log('Running visual regression tests...');
-    }
+    console.log(
+      bistroFormatter.start({
+        bistroMode,
+        character: 'tess',
+        message: update ? 'Updating snapshots...' : 'Running visual regression tests...',
+      }),
+    );
 
     const results = await tessDiff({
+      bistroMode,
       port,
       update,
     });
@@ -30,15 +35,13 @@ async function diff(options: DiffOptions): Promise<void> {
     const passedCount = results.filter(result => result.passed).length;
     const failedCount = results.length - passedCount;
 
-    if (options.bistroMode) {
-      console.log(
-        `👨‍🍳 Chef Viz: Tests complete! ${passedCount} passed, ${failedCount} failed out of ${results.length} total`,
-      );
-    } else {
-      console.log(
-        `Tests complete: ${passedCount} passed, ${failedCount} failed out of ${results.length} total`,
-      );
-    }
+    console.log(
+      bistroFormatter.end({
+        bistroMode,
+        character: 'tess',
+        message: `${passedCount} passed, ${failedCount} failed out of ${results.length} total`,
+      }),
+    );
 
     if (failedCount > 0) {
       console.log('\nFailed tests:');
@@ -53,7 +56,14 @@ async function diff(options: DiffOptions): Promise<void> {
       process.exit(1);
     }
   } catch (error) {
-    console.error('Error:', error instanceof Error ? error.message : error);
+    const bistroMode = getBistroMode({ cliOverride: options.bistroMode });
+    console.error(
+      bistroFormatter.error({
+        bistroMode,
+        character: 'tess',
+        message: error instanceof Error ? error.message : String(error),
+      }),
+    );
     process.exit(1);
   }
 }
