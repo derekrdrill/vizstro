@@ -1,5 +1,5 @@
-import { VIZSTRO_BODY_SELECTOR, VIZSTRO_ROOT_SELECTOR } from "../constants";
-import type { Page, Locator } from "@playwright/test";
+import type { Page, Locator } from '@playwright/test';
+import { VIZSTRO_BODY_SELECTOR, VIZSTRO_ROOT_SELECTOR } from '../constants';
 
 /**
  * Resolves the locator to snapshot, preferring the configured root selector and
@@ -8,11 +8,7 @@ import type { Page, Locator } from "@playwright/test";
  * @param page Playwright page instance
  * @returns Locator targeting the snapshot container
  */
-async function getSnapshotTarget({
-  page,
-}: {
-  page: Page;
-}): Promise<Locator> {
+async function getSnapshotTarget({ page }: { page: Page }): Promise<Locator> {
   // Prefer the configured snapshot root when present
   const snapshotRoot = page.locator(VIZSTRO_ROOT_SELECTOR);
   const snapshotRootCount = await snapshotRoot.count();
@@ -21,11 +17,9 @@ async function getSnapshotTarget({
   const snapshotFallback = page.locator(VIZSTRO_BODY_SELECTOR);
 
   // Use the configured root when available; otherwise fall back to body
-  const snapshotTarget =
-    snapshotRootCount > 0 ? snapshotRoot : snapshotFallback;
+  const snapshotTarget = snapshotRootCount > 0 ? snapshotRoot : snapshotFallback;
 
   return snapshotTarget;
 }
 
 export default getSnapshotTarget;
-

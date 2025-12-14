@@ -1,5 +1,5 @@
-import { VIZSTRO_IMAGE_LOAD_TIMEOUT } from "../constants";
-import type { Page, Locator } from "@playwright/test";
+import type { Page, Locator } from '@playwright/test';
+import { VIZSTRO_IMAGE_LOAD_TIMEOUT } from '../constants';
 
 /**
  * Evaluated in the browser context to check whether all images under a selector
@@ -16,16 +16,14 @@ function hasEverySnapshotImageLoaded(snapshotTargetSelector: string): boolean {
   }
 
   // Collect every image within the snapshot root
-  const snapshotImageElements = Array.from(
-    snapshotRoot.querySelectorAll("img"),
-  );
+  const snapshotImageElements = Array.from(snapshotRoot.querySelectorAll('img'));
   if (!snapshotImageElements.length) {
     return true;
   }
 
   // Ensure each image has finished loading and has natural dimensions
   const hasEveryImageLoaded = snapshotImageElements.every(
-    (img) => img.complete && (img.naturalWidth > 0 || img.naturalHeight > 0),
+    img => img.complete && (img.naturalWidth > 0 || img.naturalHeight > 0),
   );
 
   return hasEveryImageLoaded;
@@ -34,12 +32,8 @@ function hasEverySnapshotImageLoaded(snapshotTargetSelector: string): boolean {
 /**
  * Derives a stable selector for the snapshot target, defaulting to body when no id exists.
  */
-async function getSnapshotTargetSelector(
-  snapshotTarget: Locator,
-): Promise<string> {
-  return snapshotTarget.evaluate(
-    (node: Element | null) => (node?.id ? `#${node.id}` : "body"),
-  );
+async function getSnapshotTargetSelector(snapshotTarget: Locator): Promise<string> {
+  return snapshotTarget.evaluate((node: Element | null) => (node?.id ? `#${node.id}` : 'body'));
 }
 
 /**
@@ -80,4 +74,3 @@ async function awaitImages({
 }
 
 export default awaitImages;
-

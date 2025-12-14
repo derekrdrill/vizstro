@@ -1,15 +1,15 @@
-import fs from "fs";
-import path from "path";
-import { tmpdir } from "os";
-import simpleGit from "simple-git";
-import { readConfig } from "@vizstro/core/src/chefVizConfig";
-import validatePrereqs from "./validatePrereqs/validatePrereqs";
-import exportBaselineTree from "./exportBaselineTree/exportBaselineTree";
-import installDependencies from "./installDependencies/installDependencies";
-import startStorybook from "./startStorybook/startStorybook";
-import runVrtUpdate from "./runVrtUpdate/runVrtUpdate";
-import syncArtifacts from "./syncArtifacts/syncArtifacts";
-import getSummary from "./getSummary/getSummary";
+import fs from 'fs';
+import { tmpdir } from 'os';
+import path from 'path';
+import simpleGit from 'simple-git';
+import { readConfig } from '@vizstro/core/src/chefVizConfig';
+import exportBaselineTree from './exportBaselineTree/exportBaselineTree';
+import getSummary from './getSummary/getSummary';
+import installDependencies from './installDependencies/installDependencies';
+import runVrtUpdate from './runVrtUpdate/runVrtUpdate';
+import startStorybook from './startStorybook/startStorybook';
+import syncArtifacts from './syncArtifacts/syncArtifacts';
+import validatePrereqs from './validatePrereqs/validatePrereqs';
 
 /**
  * Syncs baselines from a git reference (default: main) without switching branches.
@@ -19,10 +19,10 @@ import getSummary from "./getSummary/getSummary";
  * Sous Tess brings in fresh ingredients from storage, ensuring the pantry is stocked.
  */
 async function tessSync({
+  baselineRef = 'main',
   projectRoot = process.cwd(),
-  baselineRef = "main",
-  storybookPort = 6006,
   skipStatusCheck = false,
+  storybookPort = 6006,
 }: {
   projectRoot?: string;
   baselineRef?: string;
@@ -31,7 +31,7 @@ async function tessSync({
 }): Promise<void> {
   const config = readConfig({ projectRoot });
   const git = simpleGit(projectRoot);
-  let tmpDir = "";
+  let tmpDir = '';
   let serverPid: number | null = null;
 
   const cleanup = createCleanup();
@@ -39,18 +39,18 @@ async function tessSync({
 
   try {
     await validatePrereqs({
-      projectRoot,
       baselineRef,
-      skipStatusCheck,
       git,
+      projectRoot,
+      skipStatusCheck,
     });
 
     tmpDir = createTempDirectory();
     console.log(`[vizstro-baseline] Using temp directory: ${tmpDir}`);
 
     await exportBaselineTree({
-      projectRoot,
       baselineRef,
+      projectRoot,
       tmpDir,
     });
 
@@ -59,27 +59,27 @@ async function tessSync({
     await installDependencies({ tmpDir });
 
     serverPid = await startStorybook({
-      tmpDir,
       port: storybookPort,
+      tmpDir,
     });
 
     await runVrtUpdate({
-      tmpDir,
       port: storybookPort,
+      tmpDir,
     });
 
     process.chdir(projectRoot);
 
     await syncArtifacts({
-      tmpDir,
-      projectRoot,
       baselineDir: config.baselineDir,
+      projectRoot,
+      tmpDir,
     });
 
     await getSummary({
-      tmpDir,
       baselineRef,
       port: storybookPort,
+      tmpDir,
     });
   } catch (error) {
     await cleanup({ serverPid, tmpDir });
@@ -92,10 +92,7 @@ async function tessSync({
 /**
  * Creates a cleanup function for temp directory and server process.
  */
-function createCleanup(): (args: {
-  serverPid: number | null;
-  tmpDir: string;
-}) => Promise<void> {
+function createCleanup(): (args: { serverPid: number | null; tmpDir: string }) => Promise<void> {
   return async ({ serverPid, tmpDir }) => {
     const hasServerPid = serverPid !== null;
     if (hasServerPid) {
@@ -108,7 +105,7 @@ function createCleanup(): (args: {
 
     const hasTempDir = tmpDir && fs.existsSync(tmpDir);
     if (hasTempDir) {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
+      fs.rmSync(tmpDir, { force: true, recursive: true });
     }
   };
 }
@@ -121,17 +118,14 @@ function createCleanup(): (args: {
 function setupCleanupHandlers({
   cleanup,
 }: {
-  cleanup: (args: {
-    serverPid: number | null;
-    tmpDir: string;
-  }) => Promise<void>;
+  cleanup: (args: { serverPid: number | null; tmpDir: string }) => Promise<void>;
 }): void {
   // These handlers are best-effort; main cleanup happens in finally block
-  process.on("SIGINT", () => {
-    cleanup({ serverPid: null, tmpDir: "" });
+  process.on('SIGINT', () => {
+    cleanup({ serverPid: null, tmpDir: '' });
   });
-  process.on("SIGTERM", () => {
-    cleanup({ serverPid: null, tmpDir: "" });
+  process.on('SIGTERM', () => {
+    cleanup({ serverPid: null, tmpDir: '' });
   });
 }
 
@@ -139,7 +133,7 @@ function setupCleanupHandlers({
  * Creates a temporary directory for baseline export.
  */
 function createTempDirectory(): string {
-  return fs.mkdtempSync(path.join(tmpdir(), "vizstro-baseline-"));
+  return fs.mkdtempSync(path.join(tmpdir(), 'vizstro-baseline-'));
 }
 
 export default tessSync;

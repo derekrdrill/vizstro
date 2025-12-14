@@ -1,13 +1,13 @@
-import fs from "fs";
-import path from "path";
+import fs from 'fs';
+import path from 'path';
 
 /**
  * Gets a summary of the baseline sync operation.
  */
 async function getSummary({
-  tmpDir,
   baselineRef,
   port,
+  tmpDir,
 }: {
   tmpDir: string;
   baselineRef: string;
@@ -25,15 +25,15 @@ async function getSummary({
  * Gets the snapshots directory from temp tree config.
  */
 function getSnapshotsDir({ tmpDir }: { tmpDir: string }): string {
-  const tempConfigPath = path.join(tmpDir, "vizstro.config.json");
-  const defaultDir = path.join(tmpDir, "vizstro", "baselines");
+  const tempConfigPath = path.join(tmpDir, 'vizstro.config.json');
+  const defaultDir = path.join(tmpDir, 'vizstro', 'baselines');
 
   const hasConfig = fs.existsSync(tempConfigPath);
   if (!hasConfig) {
     return defaultDir;
   }
 
-  const configContent = fs.readFileSync(tempConfigPath, "utf8");
+  const configContent = fs.readFileSync(tempConfigPath, 'utf8');
   const config = JSON.parse(configContent);
 
   const hasBaselineDir = config && config.baselineDir;
@@ -79,4 +79,3 @@ function countFilesRecursive({ dir }: { dir: string }): number {
 }
 
 export default getSummary;
-

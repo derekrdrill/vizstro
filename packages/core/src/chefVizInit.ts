@@ -1,23 +1,23 @@
-import fs from "fs";
-import path from "path";
-import type { VizstroConfig } from "@vizstro/shared/src/types";
+import fs from 'fs';
+import path from 'path';
+import type { VizstroConfig } from '@vizstro/shared/src/types';
 
 const DEFAULT_CONFIG: VizstroConfig = {
-  baselineDir: "./vizstro/baselines",
-  testSources: {
-    type: "storybook",
-    port: 6006,
-    indexPath: "./storybook-static/index.json",
+  baselineDir: './vizstro/baselines',
+  bistroMode: true,
+  dependencyGraph: {
+    enabled: true,
+    gitRef: 'main',
   },
   parallelization: {
     workers: 3,
   },
-  bistroMode: true,
-  tier: "free",
-  dependencyGraph: {
-    enabled: true,
-    gitRef: "main",
+  testSources: {
+    indexPath: './storybook-static/index.json',
+    port: 6006,
+    type: 'storybook',
   },
+  tier: 'free',
 };
 
 /**
@@ -29,14 +29,12 @@ async function chefVizInit({
 }: {
   projectRoot?: string;
 }): Promise<void> {
-  const configPath = path.join(projectRoot, "vizstro.config.json");
+  const configPath = path.join(projectRoot, 'vizstro.config.json');
   const baselineDir = path.join(projectRoot, DEFAULT_CONFIG.baselineDir);
 
   // Check if config already exists
   if (fs.existsSync(configPath)) {
-    throw new Error(
-      "Vizstro is already initialized. Config file exists at vizstro.config.json",
-    );
+    throw new Error('Vizstro is already initialized. Config file exists at vizstro.config.json');
   }
 
   // Create baseline directory
@@ -45,25 +43,20 @@ async function chefVizInit({
   }
 
   // Write default config
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify(DEFAULT_CONFIG, null, 2) + "\n",
-    "utf8",
-  );
+  fs.writeFileSync(configPath, JSON.stringify(DEFAULT_CONFIG, null, 2) + '\n', 'utf8');
 
   // Update .gitignore to exclude baselines
-  const gitignorePath = path.join(projectRoot, ".gitignore");
-  const gitignoreEntry = "\n# Vizstro baselines\nvizstro/baselines/\n";
+  const gitignorePath = path.join(projectRoot, '.gitignore');
+  const gitignoreEntry = '\n# Vizstro baselines\nvizstro/baselines/\n';
 
   if (fs.existsSync(gitignorePath)) {
-    const gitignoreContent = fs.readFileSync(gitignorePath, "utf8");
-    if (!gitignoreContent.includes("vizstro/baselines/")) {
-      fs.appendFileSync(gitignorePath, gitignoreEntry, "utf8");
+    const gitignoreContent = fs.readFileSync(gitignorePath, 'utf8');
+    if (!gitignoreContent.includes('vizstro/baselines/')) {
+      fs.appendFileSync(gitignorePath, gitignoreEntry, 'utf8');
     }
   } else {
-    fs.writeFileSync(gitignorePath, gitignoreEntry, "utf8");
+    fs.writeFileSync(gitignorePath, gitignoreEntry, 'utf8');
   }
 }
 
 export default chefVizInit;
-

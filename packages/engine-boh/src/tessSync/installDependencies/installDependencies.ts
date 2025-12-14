@@ -1,20 +1,15 @@
-import { execSync } from "child_process";
+import { execSync } from 'child_process';
 
 /**
  * Installs dependencies in the temp tree.
  */
-async function installDependencies({
-  tmpDir,
-}: {
-  tmpDir: string;
-}): Promise<void> {
-  console.log("[vizstro-baseline] Installing dependencies in temp tree");
+async function installDependencies({ tmpDir }: { tmpDir: string }): Promise<void> {
+  console.log('[vizstro-baseline] Installing dependencies in temp tree');
 
-  execSync("yarn install --frozen-lockfile --non-interactive", {
+  execSync('yarn install --frozen-lockfile --non-interactive', {
     cwd: tmpDir,
-    stdio: "inherit",
+    stdio: 'inherit',
   });
 }
 
 export default installDependencies;
-

@@ -56,4 +56,3 @@ export type {
   StoryData,
   DiffEntry,
 };
-

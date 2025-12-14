@@ -1,12 +1,12 @@
-import { execSync } from "child_process";
+import { execSync } from 'child_process';
 
 /**
  * Exports the baseline git reference to a temp directory using git archive.
  * Matches: git -C "${REPO_ROOT}" archive "${BASELINE_REF}" | tar -x -C "${TMP_DIR}"
  */
 async function exportBaselineTree({
-  projectRoot,
   baselineRef,
+  projectRoot,
   tmpDir,
 }: {
   projectRoot: string;
@@ -18,9 +18,8 @@ async function exportBaselineTree({
   // Use git archive piped to tar extract (matches bash behavior exactly)
   execSync(`git archive ${baselineRef} | tar -x -C "${tmpDir}"`, {
     cwd: projectRoot,
-    stdio: "inherit",
+    stdio: 'inherit',
   });
 }
 
 export default exportBaselineTree;
-

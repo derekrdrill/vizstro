@@ -1,20 +1,20 @@
-import fs from "fs";
-import path from "path";
+import fs from 'fs';
+import path from 'path';
 
 /**
  * Syncs snapshots and story index back to the working tree.
  * Uses Vizstro's baseline directory structure.
  */
 async function syncArtifacts({
-  tmpDir,
-  projectRoot,
   baselineDir,
+  projectRoot,
+  tmpDir,
 }: {
   tmpDir: string;
   projectRoot: string;
   baselineDir: string;
 }): Promise<void> {
-  console.log("[vizstro-baseline] Copying snapshots back to working tree");
+  console.log('[vizstro-baseline] Copying snapshots back to working tree');
 
   const sourceSnapshotsDir = getSourceSnapshotsDir({ tmpDir });
   const targetSnapshotsDir = path.join(projectRoot, baselineDir);
@@ -26,22 +26,22 @@ async function syncArtifacts({
     copySnapshots({ sourceSnapshotsDir, targetSnapshotsDir });
   }
 
-  copyStoryIndexCache({ tmpDir, projectRoot });
+  copyStoryIndexCache({ projectRoot, tmpDir });
 }
 
 /**
  * Gets the source snapshots directory from temp tree config.
  */
 function getSourceSnapshotsDir({ tmpDir }: { tmpDir: string }): string {
-  const tempConfigPath = path.join(tmpDir, "vizstro.config.json");
-  const defaultDir = path.join(tmpDir, "vizstro", "baselines");
+  const tempConfigPath = path.join(tmpDir, 'vizstro.config.json');
+  const defaultDir = path.join(tmpDir, 'vizstro', 'baselines');
 
   const hasConfig = fs.existsSync(tempConfigPath);
   if (!hasConfig) {
     return defaultDir;
   }
 
-  const configContent = fs.readFileSync(tempConfigPath, "utf8");
+  const configContent = fs.readFileSync(tempConfigPath, 'utf8');
   const config = JSON.parse(configContent);
 
   const hasBaselineDir = config && config.baselineDir;
@@ -55,11 +55,7 @@ function getSourceSnapshotsDir({ tmpDir }: { tmpDir: string }): string {
 /**
  * Ensures the target directory exists.
  */
-function ensureTargetDirectoryExists({
-  targetSnapshotsDir,
-}: {
-  targetSnapshotsDir: string;
-}): void {
+function ensureTargetDirectoryExists({ targetSnapshotsDir }: { targetSnapshotsDir: string }): void {
   fs.mkdirSync(targetSnapshotsDir, { recursive: true });
 }
 
@@ -77,17 +73,13 @@ function copySnapshots({
   removeExistingSnapshots({ targetSnapshotsDir });
 
   // Copy all files recursively (-a flag: archive mode, preserve attributes)
-  copyRecursive({ src: sourceSnapshotsDir, dest: targetSnapshotsDir });
+  copyRecursive({ dest: targetSnapshotsDir, src: sourceSnapshotsDir });
 }
 
 /**
  * Removes existing snapshots in target directory.
  */
-function removeExistingSnapshots({
-  targetSnapshotsDir,
-}: {
-  targetSnapshotsDir: string;
-}): void {
+function removeExistingSnapshots({ targetSnapshotsDir }: { targetSnapshotsDir: string }): void {
   const hasTargetDir = fs.existsSync(targetSnapshotsDir);
   if (!hasTargetDir) {
     return;
@@ -96,20 +88,14 @@ function removeExistingSnapshots({
   const existingFiles = fs.readdirSync(targetSnapshotsDir);
   for (const file of existingFiles) {
     const filePath = path.join(targetSnapshotsDir, file);
-    fs.rmSync(filePath, { recursive: true, force: true });
+    fs.rmSync(filePath, { force: true, recursive: true });
   }
 }
 
 /**
  * Copies files recursively from source to destination.
  */
-function copyRecursive({
-  src,
-  dest,
-}: {
-  src: string;
-  dest: string;
-}): void {
+function copyRecursive({ dest, src }: { src: string; dest: string }): void {
   const entries = fs.readdirSync(src, { withFileTypes: true });
 
   for (const entry of entries) {
@@ -119,7 +105,7 @@ function copyRecursive({
     const isDirectory = entry.isDirectory();
     if (isDirectory) {
       fs.mkdirSync(destPath, { recursive: true });
-      copyRecursive({ src: srcPath, dest: destPath });
+      copyRecursive({ dest: destPath, src: srcPath });
     } else {
       fs.copyFileSync(srcPath, destPath);
     }
@@ -130,18 +116,14 @@ function copyRecursive({
  * Copies story index cache if it exists.
  */
 function copyStoryIndexCache({
-  tmpDir,
   projectRoot,
+  tmpDir,
 }: {
   tmpDir: string;
   projectRoot: string;
 }): void {
-  const sourceCache = path.join(tmpDir, "vizstro", "story-index-cache.json");
-  const targetCache = path.join(
-    projectRoot,
-    "vizstro",
-    "story-index-cache.json",
-  );
+  const sourceCache = path.join(tmpDir, 'vizstro', 'story-index-cache.json');
+  const targetCache = path.join(projectRoot, 'vizstro', 'story-index-cache.json');
 
   const hasSourceCache = fs.existsSync(sourceCache);
   if (!hasSourceCache) {
@@ -153,4 +135,3 @@ function copyStoryIndexCache({
 }
 
 export default syncArtifacts;
-

@@ -1,32 +1,30 @@
-import { execSync } from "child_process";
-import simpleGit from "simple-git";
+import { execSync } from 'child_process';
+import simpleGit from 'simple-git';
 
 /**
  * Validates prerequisites are met and checks git reference status.
  */
 async function validatePrereqs({
-  projectRoot,
   baselineRef,
-  skipStatusCheck,
   git,
+  skipStatusCheck,
 }: {
-  projectRoot: string;
   baselineRef: string;
   skipStatusCheck: boolean;
   git: ReturnType<typeof simpleGit>;
 }): Promise<void> {
   const hasRequiredCommands = checkRequiredCommands();
   if (!hasRequiredCommands) {
-    throw new Error("Missing required commands");
+    throw new Error('Missing required commands');
   }
 
-  const refExists = await checkRefExists({ git, baselineRef });
+  const refExists = await checkRefExists({ baselineRef, git });
   if (!refExists) {
     throw new Error(`Ref ${baselineRef} not found.`);
   }
 
   if (!skipStatusCheck) {
-    await checkRefStatus({ git, baselineRef });
+    await checkRefStatus({ baselineRef, git });
   }
 }
 
@@ -34,10 +32,10 @@ async function validatePrereqs({
  * Checks if all required commands are available.
  */
 function checkRequiredCommands(): boolean {
-  const requiredCommands = ["git", "yarn", "npx", "lsof"];
-  const allCommandsAvailable = requiredCommands.every((cmd) => {
+  const requiredCommands = ['git', 'yarn', 'npx', 'lsof'];
+  const allCommandsAvailable = requiredCommands.every(cmd => {
     try {
-      execSync(`command -v ${cmd}`, { stdio: "ignore" });
+      execSync(`command -v ${cmd}`, { stdio: 'ignore' });
       return true;
     } catch {
       return false;
@@ -51,8 +49,8 @@ function checkRequiredCommands(): boolean {
  * Checks if the git reference exists.
  */
 async function checkRefExists({
-  git,
   baselineRef,
+  git,
 }: {
   git: ReturnType<typeof simpleGit>;
   baselineRef: string;
@@ -69,8 +67,8 @@ async function checkRefExists({
  * Checks if local ref is behind origin and warns if so.
  */
 async function checkRefStatus({
-  git,
   baselineRef,
+  git,
 }: {
   git: ReturnType<typeof simpleGit>;
   baselineRef: string;
@@ -85,11 +83,7 @@ async function checkRefStatus({
       return;
     }
 
-    const behindCount = await git.raw([
-      "rev-list",
-      "--count",
-      `${baselineRef}..${originRef}`,
-    ]);
+    const behindCount = await git.raw(['rev-list', '--count', `${baselineRef}..${originRef}`]);
     const commitCount = parseInt(behindCount.trim());
 
     const shouldWarn = commitCount > 0;
@@ -106,4 +100,3 @@ async function checkRefStatus({
 }
 
 export default validatePrereqs;
-
