@@ -1,0 +1,17 @@
+{
+  "name": "@vizstro/shared",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/constants.ts",
+  "types": "./src/types.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.7.2"
+  }
+}

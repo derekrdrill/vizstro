@@ -1,0 +1,19 @@
+{
+  "name": "@vizstro/core",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/chefVizInit.ts",
+  "types": "./src/chefVizInit.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@vizstro/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.7.2"
+  }
+}

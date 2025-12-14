@@ -1,0 +1,9 @@
+node_modules
+dist
+build
+.vizstro
+*.log
+.DS_Store
+.env
+.env.local
+

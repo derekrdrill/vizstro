@@ -1,0 +1,23 @@
+{
+  "name": "@vizstro/engine-boh",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/tessSync.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@vizstro/core": "workspace:*",
+    "@vizstro/shared": "workspace:*",
+    "@playwright/test": "^1.57.0",
+    "p-limit": "^5.0.0",
+    "simple-git": "^3.25.0",
+    "wait-on": "^9.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.7.2"
+  }
+}
