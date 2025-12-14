@@ -1,5 +1,5 @@
-import type { Page, Locator } from '@playwright/test';
-import { VIZSTRO_IMAGE_LOAD_TIMEOUT } from '../constants';
+import { VIZSTRO_IMAGE_LOAD_TIMEOUT } from '@vizstro/shared/src/constants';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * Evaluated in the browser context to check whether all images under a selector

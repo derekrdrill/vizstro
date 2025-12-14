@@ -8,6 +8,8 @@ build
 .env.local
 .husky/_/
 .eslintcache
+.next
+out
 
 # Vizstro dependency graph cache
 vizstro/dependency-graph-cache.json

@@ -3,10 +3,9 @@ import {
   VIZSTRO_VISIBILITY_TIMEOUT,
   getStorybookIframeUrl,
 } from '@vizstro/shared/src/constants';
-import awaitImages from '@vizstro/shared/src/utils/awaitImages';
-import getSnapshotTarget from '@vizstro/shared/src/utils/getSnapshotTarget';
 import type { Page } from '@playwright/test';
 import type { StoryData } from '@vizstro/shared/src/types';
+import { awaitImages, getSnapshotTarget } from '../';
 import type { StoryTolerance } from '../../types';
 
 /**

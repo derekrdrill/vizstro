@@ -3,10 +3,20 @@ import tseslint from 'typescript-eslint';
 import { defineConfig } from 'eslint/config';
 
 const eslintConfig = defineConfig([
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/build/**',
+      '**/.next/**',
+      '**/*.config.js',
+      '**/*.config.mjs',
+      '**/next-env.d.ts',
+    ],
+  },
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{js,jsx,ts,tsx}'],
-    ignores: ['node_modules/**', 'dist/**', 'build/**', '*.config.js', '*.config.mjs'],
     plugins: { perfectionist },
     rules: {
       'perfectionist/sort-enums': ['warn', { order: 'asc', type: 'natural' }],

@@ -1,5 +1,5 @@
-import type { Page, Locator } from '@playwright/test';
-import { VIZSTRO_BODY_SELECTOR, VIZSTRO_ROOT_SELECTOR } from '../constants';
+import { VIZSTRO_BODY_SELECTOR, VIZSTRO_ROOT_SELECTOR } from '@vizstro/shared/src/constants';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * Resolves the locator to snapshot, preferring the configured root selector and

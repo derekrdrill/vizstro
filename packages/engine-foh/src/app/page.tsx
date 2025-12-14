@@ -1,3 +1,5 @@
+'use client';
+
 import { DiffanyReportCard, DiffanyReportSummaryItem } from '../components';
 import useDiffanyReportController from '../hooks/useDiffanyReportController';
 

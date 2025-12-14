@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import getSnapshotTarget from '@vizstro/shared/src/utils/getSnapshotTarget';
 import type { Page } from '@playwright/test';
 import type { StoryData } from '@vizstro/shared/src/types';
+import { getSnapshotTarget } from '../';
 import type { SnapshotData } from '../../types';
 
 /**
