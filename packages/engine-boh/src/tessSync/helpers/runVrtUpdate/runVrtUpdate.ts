@@ -1,7 +1,7 @@
 import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import type { PlaywrightConfig, TempConfig } from '../types';
+import type { PlaywrightConfig, TempConfig } from '../../types';
 
 /**
  * Runs VRT update against the temp Storybook.
@@ -149,7 +149,5 @@ function runPlaywrightTests({
     stdio: 'inherit',
   });
 }
-
-export default runVrtUpdate;
 
 export default runVrtUpdate;
