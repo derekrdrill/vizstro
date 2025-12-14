@@ -2,6 +2,7 @@ import { chromium, type Browser } from '@playwright/test';
 import { readConfig } from '@vizstro/core/src/chefVizConfig';
 import getStoryData from '@vizstro/shared/src/utils/getStoryData';
 import type { StoryData } from '@vizstro/shared/src/types';
+import tessDependencyGraph from '../tessDependencyGraph';
 import { captureStorySnapshot, compareSnapshot, getStoryTolerance, preparePage } from './helpers';
 import type { DiffResult, TessDiffOptions } from './types';
 
@@ -23,8 +24,16 @@ async function tessDiff({
   const finalBaselineDir = baselineDir || config.baselineDir;
   const storybookPort = port || config.testSources.port || 6006;
 
-  // Get stories to test
-  const storiesToTest = getStoriesToTest({ config, projectRoot, stories });
+  // Get all stories first
+  const allStories = getStoriesToTest({ config, projectRoot, stories });
+
+  // Apply dependency graph filtering if enabled and no explicit stories provided
+  const storiesToTest = await getFilteredStories({
+    allStories,
+    config,
+    projectRoot,
+    stories,
+  });
 
   // Launch browser
   const browser = await chromium.launch();
@@ -67,6 +76,40 @@ function getStoriesToTest({
   const indexPath = config.testSources.indexPath || `${projectRoot}/storybook-static/index.json`;
 
   return getStoryData({ indexPath });
+}
+
+/**
+ * Applies dependency graph filtering if enabled.
+ */
+async function getFilteredStories({
+  allStories,
+  config,
+  projectRoot,
+  stories,
+}: {
+  allStories: StoryData[];
+  config: ReturnType<typeof readConfig>;
+  projectRoot: string;
+  stories?: StoryData[];
+}): Promise<StoryData[]> {
+  // If explicit stories provided, don't apply dependency graph
+  if (stories) {
+    return stories;
+  }
+
+  // If dependency graph is disabled, return all stories
+  if (!config.dependencyGraph.enabled) {
+    return allStories;
+  }
+
+  // Apply dependency graph filtering
+  const dependencyResult = await tessDependencyGraph({
+    gitRef: config.dependencyGraph.gitRef,
+    projectRoot,
+    stories: allStories,
+  });
+
+  return dependencyResult.affectedStories;
 }
 
 /**

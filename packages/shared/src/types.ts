@@ -2,7 +2,7 @@
  * Shared TypeScript types for Vizstro
  */
 
-type VizstroTier = 'free' | 'pro' | 'enterprise';
+type VizstroTier = 'free' | 'pro';
 
 type TestSourceType = 'storybook' | 'urls' | 'components';
 

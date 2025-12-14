@@ -9,3 +9,6 @@ build
 .husky/_/
 .eslintcache
 
+# Vizstro dependency graph cache
+vizstro/dependency-graph-cache.json
+
