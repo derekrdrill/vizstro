@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "vizstro": "./dist/index.js"
+    "viz": "./dist/index.js"
   },
   "main": "./dist/index.js",
   "scripts": {

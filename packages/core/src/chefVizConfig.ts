@@ -9,7 +9,7 @@ function readConfig({ projectRoot = process.cwd() }: { projectRoot?: string }): 
   const configPath = path.join(projectRoot, 'vizstro.config.json');
 
   if (!fs.existsSync(configPath)) {
-    throw new Error("Vizstro config not found. Run 'vizstro init' to initialize the project.");
+    throw new Error("Vizstro config not found. Run 'viz init' to initialize the project.");
   }
 
   try {

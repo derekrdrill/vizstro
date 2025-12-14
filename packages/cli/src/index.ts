@@ -11,7 +11,7 @@ import sync from './scripts/sync/sync';
 
 const program = new Command();
 
-program.name('vizstro').description('The visual testing bistro 👨‍🍳').version('0.1.0');
+program.name('viz').description('The visual testing bistro 👨‍🍳').version('0.1.0');
 
 program.command('init').description('Initialize Vizstro in the project').action(init);
 

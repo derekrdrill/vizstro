@@ -12,16 +12,16 @@ Vizstro is more than a tool—it's a bistro founded by a team of passionate prof
 
 ```bash
 # Initialize Vizstro in your project
-npx vizstro init
+npx viz init
 
 # Sync baselines from main branch
-npx vizstro sync
+npx viz sync
 
 # Run visual regression tests
-npx vizstro diff
+npx viz diff
 
 # View interactive report
-npx vizstro report
+npx viz report
 ```
 
 ## Development
