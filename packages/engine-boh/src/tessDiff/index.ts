@@ -1,4 +1,5 @@
 import { chromium, type Browser } from '@playwright/test';
+import pLimit from 'p-limit';
 import { readConfig } from '@vizstro/core/src/chefVizConfig';
 import getStoryData from '@vizstro/shared/src/utils/getStoryData';
 import type { StoryData } from '@vizstro/shared/src/types';
@@ -35,21 +36,32 @@ async function tessDiff({
     stories,
   });
 
+  // Get worker count from config (already validated: free tier max 3, pro tier unlimited)
+  const workerCount = config.parallelization.workers;
+  const limit = pLimit(workerCount);
+
   // Launch browser
+  // Using a single browser instance is efficient - each story gets its own context for isolation
   const browser = await chromium.launch();
   const results: DiffResult[] = [];
 
   try {
-    for (const story of storiesToTest) {
-      const result = await testStory({
-        baselineDir: finalBaselineDir,
-        browser,
-        port: storybookPort,
-        story,
-        update,
-      });
-      results.push(result);
-    }
+    // Run stories in parallel with controlled concurrency
+    // Each story runs in its own browser context for isolation (cookies, localStorage, etc.)
+    const testPromises = storiesToTest.map(story =>
+      limit(async () => {
+        return testStory({
+          baselineDir: finalBaselineDir,
+          browser,
+          port: storybookPort,
+          story,
+          update,
+        });
+      }),
+    );
+
+    const testResults = await Promise.all(testPromises);
+    results.push(...testResults);
   } finally {
     await browser.close();
   }
@@ -114,6 +126,7 @@ async function getFilteredStories({
 
 /**
  * Tests a single story.
+ * Uses a browser context for isolation (cookies, localStorage, etc. don't leak between stories).
  */
 async function testStory({
   baselineDir,
@@ -128,7 +141,9 @@ async function testStory({
   story: StoryData;
   update: boolean;
 }): Promise<DiffResult> {
-  const page = await browser.newPage();
+  // Create a new context for isolation (better than newPage for parallel execution)
+  const context = await browser.newContext();
+  const page = await context.newPage();
   const tolerance = getStoryTolerance({ storyId: story.id });
 
   try {
@@ -176,6 +191,7 @@ async function testStory({
     };
   } finally {
     await page.close();
+    await context.close();
   }
 }
 

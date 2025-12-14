@@ -21,9 +21,17 @@ function readConfig({ projectRoot = process.cwd() }: { projectRoot?: string }): 
       throw new Error('Invalid config: missing required fields');
     }
 
-    // Validate tier limits (free tier: max 3 workers)
+    // Validate worker count (minimum 1, free tier max 3, pro tier max 10)
+    if (config.parallelization.workers < 1) {
+      throw new Error('Worker count must be at least 1.');
+    }
+
     if (config.tier === 'free' && config.parallelization.workers > 3) {
       throw new Error('Free tier allows maximum 3 workers. Upgrade to Pro for more.');
+    }
+
+    if (config.tier === 'pro' && config.parallelization.workers > 10) {
+      throw new Error('Pro tier allows maximum 10 workers.');
     }
 
     return config;
@@ -64,9 +72,17 @@ function updateConfig({
     testSources: { ...config.testSources, ...updates.testSources },
   };
 
-  // Validate tier limits after update
+  // Validate worker count after update (minimum 1, free tier max 3, pro tier max 10)
+  if (updatedConfig.parallelization.workers < 1) {
+    throw new Error('Worker count must be at least 1.');
+  }
+
   if (updatedConfig.tier === 'free' && updatedConfig.parallelization.workers > 3) {
     throw new Error('Free tier allows maximum 3 workers. Upgrade to Pro for more.');
+  }
+
+  if (updatedConfig.tier === 'pro' && updatedConfig.parallelization.workers > 10) {
+    throw new Error('Pro tier allows maximum 10 workers.');
   }
 
   // Write updated config
