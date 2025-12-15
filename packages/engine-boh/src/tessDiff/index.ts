@@ -6,6 +6,7 @@ import getStoryData from '@vizstro/shared/src/utils/getStoryData';
 import type { StoryData } from '@vizstro/shared/src/types';
 import tessDependencyGraph from '../tessDependencyGraph';
 import { captureStorySnapshot, compareSnapshot, getStoryTolerance, preparePage } from './helpers';
+import getRunningStorybookServer from './helpers/getRunningStorybookServer/getRunningStorybookServer';
 import type { DiffResult, TessDiffOptions } from './types';
 
 /**
@@ -27,6 +28,14 @@ async function tessDiff({
   const finalBistroMode = bistroMode ?? getBistroMode({});
   const finalBaselineDir = baselineDir || config.baselineDir;
   const storybookPort = port || config.testSources.port || 6006;
+
+  // Get running Storybook server (build and serve if needed)
+  const serverPid = await getRunningStorybookServer({
+    bistroMode: finalBistroMode,
+    port: storybookPort,
+    projectRoot,
+  });
+  const shouldCleanupServer = serverPid !== null;
 
   // Get all stories first
   const allStories = getStoriesToTest({ config, projectRoot, stories });
@@ -94,6 +103,15 @@ async function tessDiff({
     results.push(...testResults);
   } finally {
     await browser.close();
+
+    // Clean up server if we started it
+    if (shouldCleanupServer && serverPid !== null) {
+      try {
+        process.kill(serverPid);
+      } catch {
+        // Process may already be dead
+      }
+    }
   }
 
   return results;
