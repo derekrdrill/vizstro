@@ -1,5 +1,5 @@
-import type { StoryData } from '@vizstro/shared/src/types';
-import filterAffectedStoriesPro from './filterAffectedStoriesPro/filterAffectedStoriesPro';
+import type { StoryData } from '@vizstro/shared/dist/types.js';
+import filterAffectedStoriesPro from './filterAffectedStoriesPro/filterAffectedStoriesPro.js';
 
 /**
  * Filters stories based on changed files.

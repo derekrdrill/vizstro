@@ -27,6 +27,25 @@ const DEFAULT_EMOJIS: Record<MessageType, string> = {
 };
 
 /**
+ * Gets the character emoji for a given character.
+ */
+function getCharacterEmoji(character?: BistroCharacter): string {
+  if (character === 'chef') {
+    // 👨‍🍳 - Man + ZWJ + Cooking (using fromCodePoint for proper encoding)
+    return String.fromCodePoint(0x1f468, 0x200d, 0x1f373);
+  }
+  if (character === 'tess') {
+    // 👩‍🍳 - Woman + ZWJ + Cooking (using fromCodePoint for proper encoding)
+    return String.fromCodePoint(0x1f469, 0x200d, 0x1f373);
+  }
+  if (character === 'diffany') {
+    // 👱‍♀️ - Blonde + ZWJ + Female sign (using fromCodePoint for proper encoding)
+    return String.fromCodePoint(0x1f471, 0x200d, 0x2640, 0xfe0f);
+  }
+  return '';
+}
+
+/**
  * Gets the character name for a given character.
  * Uses full names for start/end messages, can shorten in middle if already called out.
  */
@@ -96,7 +115,20 @@ function formatBistroMessage({
 }: BistroMessageOptions & { bistroMode: boolean }): string {
   const characterName = getCharacterName({ character, type });
   const hasCharacter = characterName.length > 0;
-  const messageEmoji = getMessageEmoji({ bistroMode: true, emoji, type });
+  const characterEmoji = getCharacterEmoji(character);
+  const hasCharacterEmoji = characterEmoji.length > 0;
+
+  // Use character emoji if available, otherwise use provided emoji
+  // For middle/info messages, don't use default emoji unless explicitly provided
+  let messageEmoji = '';
+  if (hasCharacterEmoji) {
+    messageEmoji = characterEmoji;
+  } else if (emoji) {
+    messageEmoji = emoji;
+  } else if (type !== 'middle' && type !== 'info') {
+    // Only use default emoji for start/end/error/success, not middle/info
+    messageEmoji = getMessageEmoji({ bistroMode: true, emoji, type });
+  }
   const hasEmoji = messageEmoji.length > 0;
   const emojiPrefix = hasEmoji ? `${messageEmoji} ` : '';
   const isErrorType = type === 'error';
@@ -108,7 +140,7 @@ function formatBistroMessage({
     return `${emojiPrefix}${characterName}${errorSuffix}${message}`;
   }
 
-  // Middle/info messages: just the message with emoji
+  // Middle/info messages: just the message with emoji (only if explicitly provided or character emoji)
   return `${emojiPrefix}${message}`;
 }
 

@@ -1,4 +1,4 @@
-import { VIZSTRO_IMAGE_LOAD_TIMEOUT } from '@vizstro/shared/src/constants';
+import { VIZSTRO_IMAGE_LOAD_TIMEOUT } from '@vizstro/shared/dist/constants.js';
 import type { Locator, Page } from '@playwright/test';
 
 /**

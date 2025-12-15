@@ -1,9 +1,12 @@
 import fs from 'fs';
 import path from 'path';
-import type { VizstroConfig } from '@vizstro/shared/src/types';
+import type { VizstroConfig } from '@vizstro/shared/dist/types.js';
 
 const DEFAULT_CONFIG: VizstroConfig = {
   baselineDir: './vizstro/baselines',
+  baselineSource: {
+    type: 'local',
+  },
   bistroMode: true,
   dependencyGraph: {
     enabled: true,
@@ -45,13 +48,15 @@ async function chefVizInit({
   // Write default config
   fs.writeFileSync(configPath, JSON.stringify(DEFAULT_CONFIG, null, 2) + '\n', 'utf8');
 
-  // Update .gitignore to exclude baselines
+  // Update .gitignore to exclude entire vizstro directory
   const gitignorePath = path.join(projectRoot, '.gitignore');
-  const gitignoreEntry = '\n# Vizstro baselines\nvizstro/baselines/\n';
+  const gitignoreEntry = '\n# Vizstro\nvizstro/\n';
 
   if (fs.existsSync(gitignorePath)) {
     const gitignoreContent = fs.readFileSync(gitignorePath, 'utf8');
-    if (!gitignoreContent.includes('vizstro/baselines/')) {
+    const needsVizstroEntry = !gitignoreContent.includes('vizstro/');
+
+    if (needsVizstroEntry) {
       fs.appendFileSync(gitignorePath, gitignoreEntry, 'utf8');
     }
   } else {

@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 // @ts-expect-error - wait-on doesn't have TypeScript types
 import waitOn from 'wait-on';
-import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
+import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 
 /**
  * Checks if Storybook is already running on the specified port.
@@ -47,10 +47,25 @@ function hasStorybookBuild({ projectRoot }: { projectRoot: string }): boolean {
  * Builds Storybook using npx (works regardless of package manager).
  */
 function buildStorybook({ projectRoot }: { projectRoot: string }): void {
-  execSync('npx storybook build', {
-    cwd: projectRoot,
-    stdio: 'inherit',
-  });
+  try {
+    execSync('npx storybook build', {
+      cwd: projectRoot,
+      stdio: 'pipe', // Suppress verbose output
+    });
+  } catch (error) {
+    // On error, show the output
+    if (error instanceof Error && 'stdout' in error) {
+      const stdout = (error as { stdout?: Buffer }).stdout;
+      const stderr = (error as { stderr?: Buffer }).stderr;
+      if (stdout) {
+        console.error(stdout.toString());
+      }
+      if (stderr) {
+        console.error(stderr.toString());
+      }
+    }
+    throw error;
+  }
 }
 
 /**

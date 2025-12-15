@@ -1,6 +1,6 @@
-import { readConfig } from '@vizstro/core/src/chefVizConfig';
-import type { StoryData } from '@vizstro/shared/src/types';
-import { filterAffectedStories, getChangedFiles } from './helpers';
+import { readConfig } from '@vizstro/core/dist/chefVizConfig.js';
+import type { StoryData } from '@vizstro/shared/dist/types.js';
+import { filterAffectedStories, getChangedFiles } from './helpers/index.js';
 import type { DependencyGraphOptions, DependencyGraphResult } from './types';
 
 /**

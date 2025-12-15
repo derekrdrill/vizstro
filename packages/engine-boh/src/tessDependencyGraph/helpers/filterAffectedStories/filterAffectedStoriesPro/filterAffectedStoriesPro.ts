@@ -1,7 +1,7 @@
-import type { StoryData } from '@vizstro/shared/src/types';
-import buildDependencyGraph from '../../buildDependencyGraph/buildDependencyGraph';
-import findTransitiveDependencies from '../../findTransitiveDependencies/findTransitiveDependencies';
-import { getCachedGraph, saveCachedGraph } from '../../getCachedGraph/getCachedGraph';
+import type { StoryData } from '@vizstro/shared/dist/types.js';
+import buildDependencyGraph from '../../buildDependencyGraph/buildDependencyGraph.js';
+import findTransitiveDependencies from '../../findTransitiveDependencies/findTransitiveDependencies.js';
+import { getCachedGraph, saveCachedGraph } from '../../getCachedGraph/getCachedGraph.js';
 
 /**
  * Pro tier: Advanced dependency analysis using AST parsing.

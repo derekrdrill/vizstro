@@ -2,6 +2,7 @@
   "name": "@vizstro/engine-boh",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "main": "./src/tessSync.ts",
   "scripts": {
     "build": "tsc",

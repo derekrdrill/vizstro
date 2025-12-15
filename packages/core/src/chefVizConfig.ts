@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import type { VizstroConfig } from '@vizstro/shared/src/types';
+import isCI from '@vizstro/shared/dist/utils/isCI.js';
+import type { VizstroConfig } from '@vizstro/shared/dist/types.js';
 
 /**
  * Reads and validates the Vizstro configuration file.
@@ -17,8 +18,21 @@ function readConfig({ projectRoot = process.cwd() }: { projectRoot?: string }): 
     const config = JSON.parse(configContent) as VizstroConfig;
 
     // Validate required fields
-    if (!config.baselineDir || !config.testSources || !config.parallelization) {
+    if (
+      !config.baselineDir ||
+      !config.baselineSource ||
+      !config.testSources ||
+      !config.parallelization
+    ) {
       throw new Error('Invalid config: missing required fields');
+    }
+
+    // Validate baselineSource type
+    const validSourceTypes = ['local', 'github-artifacts', 's3', 'vizstro-cloud'];
+    if (!validSourceTypes.includes(config.baselineSource.type)) {
+      throw new Error(
+        `Invalid baselineSource.type: ${config.baselineSource.type}. Must be one of: ${validSourceTypes.join(', ')}`,
+      );
     }
 
     // Validate worker count (minimum 1, free tier max 3, pro tier max 10)
@@ -61,6 +75,10 @@ function updateConfig({
   const updatedConfig: VizstroConfig = {
     ...config,
     ...updates,
+    baselineSource: {
+      ...config.baselineSource,
+      ...updates.baselineSource,
+    },
     dependencyGraph: {
       ...config.dependencyGraph,
       ...updates.dependencyGraph,
@@ -114,15 +132,9 @@ function getBistroMode({
   } catch {
     // If config doesn't exist, default to false (safer for CI)
     // Check if we're in CI environment
-    const isCI = Boolean(
-      process.env.CI ||
-      process.env.CONTINUOUS_INTEGRATION ||
-      process.env.GITHUB_ACTIONS ||
-      process.env.GITLAB_CI ||
-      process.env.CIRCLECI,
-    );
+    const inCI = isCI();
 
-    return !isCI; // Default to true in local dev, false in CI
+    return !inCI; // Default to true in local dev, false in CI
   }
 }
 

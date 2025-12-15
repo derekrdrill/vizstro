@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import { getBistroMode } from '@vizstro/core/src/chefVizConfig';
-import generateReport from '@vizstro/engine-boh/src/diffanyReport';
-import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
+import { getBistroMode } from '@vizstro/core/dist/chefVizConfig.js';
+import generateReport from '@vizstro/engine-boh/dist/diffanyReport/index.js';
+import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 
 /**
  * Open the generated interactive diff report.

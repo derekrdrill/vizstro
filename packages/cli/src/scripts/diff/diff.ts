@@ -1,6 +1,6 @@
-import { getBistroMode } from '@vizstro/core/src/chefVizConfig';
-import tessDiff from '@vizstro/engine-boh/src/tessDiff';
-import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
+import { getBistroMode } from '@vizstro/core/dist/chefVizConfig.js';
+import tessDiff from '@vizstro/engine-boh/dist/tessDiff/index.js';
+import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 
 type DiffOptions = {
   port?: string;

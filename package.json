@@ -20,11 +20,11 @@
     "@types/node": "^20.17.0",
     "eslint": "^9.14.0",
     "eslint-plugin-perfectionist": "^4.15.1",
-    "typescript-eslint": "^8.18.2",
     "husky": "^9.1.7",
     "lint-staged": "^15.2.11",
     "prettier": "^3.7.4",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.2"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,css,scss,md}": [
@@ -36,5 +36,8 @@
     "node": ">=18.0.0",
     "pnpm": ">=8.0.0"
   },
-  "packageManager": "pnpm@8.15.0"
+  "packageManager": "pnpm@8.15.0",
+  "dependencies": {
+    "ora": "^8.1.1"
+  }
 }

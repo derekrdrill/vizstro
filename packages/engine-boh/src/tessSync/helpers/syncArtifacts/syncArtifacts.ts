@@ -27,6 +27,7 @@ async function syncArtifacts({
   }
 
   copyStoryIndexCache({ projectRoot, tmpDir });
+  ensureGitignoreEntry({ projectRoot });
 }
 
 /**
@@ -133,6 +134,40 @@ function copyStoryIndexCache({
 
   fs.mkdirSync(path.dirname(targetCache), { recursive: true });
   fs.copyFileSync(sourceCache, targetCache);
+}
+
+/**
+ * Ensures .gitignore contains Vizstro directory entry.
+ */
+function ensureGitignoreEntry({ projectRoot }: { projectRoot: string }): void {
+  const gitignorePath = path.join(projectRoot, '.gitignore');
+  const vizstroEntry = 'vizstro/';
+
+  if (!fs.existsSync(gitignorePath)) {
+    fs.writeFileSync(gitignorePath, `\n# Vizstro\n${vizstroEntry}\n`, 'utf8');
+    return;
+  }
+
+  const gitignoreContent = fs.readFileSync(gitignorePath, 'utf8');
+  const hasVizstroEntry = gitignoreContent.includes(vizstroEntry);
+
+  if (!hasVizstroEntry) {
+    // Check if Vizstro section exists
+    if (gitignoreContent.includes('# Vizstro')) {
+      // Append to existing Vizstro section
+      const vizstroSectionIndex = gitignoreContent.indexOf('# Vizstro');
+      const afterVizstro = gitignoreContent.substring(vizstroSectionIndex);
+      const nextSectionIndex = afterVizstro.indexOf('\n#', 1);
+      const insertIndex =
+        nextSectionIndex > 0 ? vizstroSectionIndex + nextSectionIndex : gitignoreContent.length;
+      const before = gitignoreContent.substring(0, insertIndex);
+      const after = gitignoreContent.substring(insertIndex);
+      fs.writeFileSync(gitignorePath, before + vizstroEntry + '\n' + after, 'utf8');
+    } else {
+      // Add new Vizstro section
+      fs.appendFileSync(gitignorePath, `\n# Vizstro\n${vizstroEntry}\n`, 'utf8');
+    }
+  }
 }
 
 export default syncArtifacts;

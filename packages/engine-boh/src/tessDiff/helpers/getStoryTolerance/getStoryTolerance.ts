@@ -1,4 +1,4 @@
-import type { StoryTolerance } from '../../types';
+import type { StoryTolerance } from '../../types/index.js';
 
 type StoryToleranceOverrides = Record<string, StoryTolerance>;
 

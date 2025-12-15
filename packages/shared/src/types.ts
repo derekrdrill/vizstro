@@ -22,8 +22,25 @@ interface DependencyGraphConfig {
   gitRef: string;
 }
 
+type BaselineSourceType = 'local' | 'github-artifacts' | 's3' | 'vizstro-cloud';
+
+interface BaselineSource {
+  type: BaselineSourceType;
+  // For github-artifacts
+  artifactName?: string;
+  workflowRunId?: string;
+  // For s3
+  bucket?: string;
+  key?: string;
+  region?: string;
+  // For vizstro-cloud
+  projectId?: string;
+  apiKey?: string;
+}
+
 interface VizstroConfig {
   baselineDir: string;
+  baselineSource: BaselineSource;
   testSources: TestSources;
   parallelization: ParallelizationConfig;
   bistroMode: boolean;
@@ -34,6 +51,7 @@ interface VizstroConfig {
 interface StoryData {
   id: string;
   name?: string;
+  title?: string;
   type?: string;
   importPath?: string;
 }
@@ -47,12 +65,14 @@ interface DiffEntry {
 }
 
 export type {
-  VizstroTier,
+  BaselineSource,
+  BaselineSourceType,
+  DependencyGraphConfig,
+  DiffEntry,
+  ParallelizationConfig,
+  StoryData,
   TestSourceType,
   TestSources,
-  ParallelizationConfig,
-  DependencyGraphConfig,
   VizstroConfig,
-  StoryData,
-  DiffEntry,
+  VizstroTier,
 };

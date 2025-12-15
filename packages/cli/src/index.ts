@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 
 import { Command } from 'commander';
-import check from './scripts/check/check';
-import config from './scripts/config/config';
-import diff from './scripts/diff/diff';
-import doctor from './scripts/doctor/doctor';
-import init from './scripts/init/init';
-import report from './scripts/report/report';
-import sync from './scripts/sync/sync';
+import check from './scripts/check/check.js';
+import config from './scripts/config/config.js';
+import diff from './scripts/diff/diff.js';
+import doctor from './scripts/doctor/doctor.js';
+import init from './scripts/init/init.js';
+import report from './scripts/report/report.js';
+import sync from './scripts/sync/sync.js';
 
 const program = new Command();
 
-program.name('viz').description('The visual testing bistro 👨‍🍳').version('0.1.0');
+program
+  .name('viz')
+  .description('Vizstro 🍽️ — Local-first visual testing. Own your kitchen, control your results.')
+  .version('0.1.0');
 
 program.command('init').description('Initialize Vizstro in the project').action(init);
 

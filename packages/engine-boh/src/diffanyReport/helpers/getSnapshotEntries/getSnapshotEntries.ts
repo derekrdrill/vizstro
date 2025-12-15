@@ -5,7 +5,7 @@ import {
   VIZSTRO_DIFF_FILE_SUFFIX,
   VIZSTRO_EXPECTED_FILE_SUFFIX,
   VIZSTRO_RESULTS_SUBPATH,
-} from '@vizstro/shared/src/constants';
+} from '@vizstro/shared/dist/constants.js';
 
 /**
  * Walks the results directory to locate snapshot images and classify them.

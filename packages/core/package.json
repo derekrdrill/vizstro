@@ -2,6 +2,7 @@
   "name": "@vizstro/core",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "main": "./src/chefVizInit.ts",
   "types": "./src/chefVizInit.ts",
   "scripts": {

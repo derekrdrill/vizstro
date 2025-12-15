@@ -1,9 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import type { Page } from '@playwright/test';
-import type { StoryData } from '@vizstro/shared/src/types';
-import { getSnapshotTarget } from '../';
-import type { SnapshotData } from '../../types';
+import type { StoryData } from '@vizstro/shared/dist/types.js';
+import type { SnapshotData } from '../../types/index.js';
+import { getSnapshotTarget } from '../index.js';
 
 /**
  * Captures a snapshot of the current story state.

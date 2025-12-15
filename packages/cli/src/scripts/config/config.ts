@@ -1,5 +1,5 @@
-import { readConfig, updateConfig } from '@vizstro/core/src/chefVizConfig';
-import type { VizstroConfig } from '@vizstro/shared/src/types';
+import { readConfig, updateConfig } from '@vizstro/core/dist/chefVizConfig.js';
+import type { VizstroConfig } from '@vizstro/shared/dist/types.js';
 
 type ConfigOptions = {
   workers?: string;

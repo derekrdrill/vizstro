@@ -2,11 +2,11 @@ import {
   VIZSTRO_NETWORK_IDLE_TIMEOUT,
   VIZSTRO_VISIBILITY_TIMEOUT,
   getStorybookIframeUrl,
-} from '@vizstro/shared/src/constants';
+} from '@vizstro/shared/dist/constants.js';
 import type { Page } from '@playwright/test';
-import type { StoryData } from '@vizstro/shared/src/types';
-import { awaitImages, getSnapshotTarget } from '../';
-import type { StoryTolerance } from '../../types';
+import type { StoryData } from '@vizstro/shared/dist/types.js';
+import type { StoryTolerance } from '../../types/index.js';
+import { awaitImages, getSnapshotTarget } from '../index.js';
 
 /**
  * Prepares a page for snapshot capture by navigating to the story,

@@ -1,4 +1,4 @@
-import addRemovedEntries from './addRemovedEntries/addRemovedEntries';
-import getSnapshotEntries from './getSnapshotEntries/getSnapshotEntries';
+import addRemovedEntries from './addRemovedEntries/addRemovedEntries.js';
+import getSnapshotEntries from './getSnapshotEntries/getSnapshotEntries.js';
 
 export { addRemovedEntries, getSnapshotEntries };

@@ -1,6 +1,6 @@
-import { getBistroMode } from '@vizstro/core/src/chefVizConfig';
-import chefVizInit from '@vizstro/core/src/chefVizInit';
-import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
+import { getBistroMode } from '@vizstro/core/dist/chefVizConfig.js';
+import chefVizInit from '@vizstro/core/dist/chefVizInit.js';
+import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 
 /**
  * Initialize Vizstro in the project.

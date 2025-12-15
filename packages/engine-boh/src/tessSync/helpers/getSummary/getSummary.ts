@@ -1,23 +1,30 @@
 import fs from 'fs';
 import path from 'path';
-import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
+import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 
 /**
  * Gets a summary of the baseline sync operation.
  */
 async function getSummary({
+  baselineDir,
   baselineRef,
   bistroMode = false,
   port,
   tmpDir,
 }: {
+  baselineDir: string;
   baselineRef: string;
   bistroMode?: boolean;
   port: number;
   tmpDir: string;
 }): Promise<void> {
-  const snapshotsDir = getSnapshotsDir({ tmpDir });
-  const snapshotCount = countSnapshots({ snapshotsDir });
+  // Use the actual baselineDir that was used (from original project config)
+  // Count snapshots in the temp directory's baseline location
+  // baselineDir is relative (e.g., "./vizstro/baselines"), so join with tmpDir
+  const tempBaselineDir = path.isAbsolute(baselineDir)
+    ? baselineDir
+    : path.join(tmpDir, path.normalize(baselineDir));
+  const snapshotCount = countSnapshots({ snapshotsDir: tempBaselineDir });
 
   console.log(
     bistroFormatter.middle({
@@ -26,30 +33,6 @@ async function getSummary({
       message: `Baseline complete for ref=${baselineRef} (snapshots: ${snapshotCount}, port=${port})`,
     }),
   );
-}
-
-/**
- * Gets the snapshots directory from temp tree config.
- */
-function getSnapshotsDir({ tmpDir }: { tmpDir: string }): string {
-  const tempConfigPath = path.join(tmpDir, 'vizstro.config.json');
-  const defaultDir = path.join(tmpDir, 'vizstro', 'baselines');
-
-  const hasConfig = fs.existsSync(tempConfigPath);
-  if (!hasConfig) {
-    return defaultDir;
-  }
-
-  const configContent = fs.readFileSync(tempConfigPath, 'utf8');
-  const config = JSON.parse(configContent) as { baselineDir?: string } | null;
-
-  const hasBaselineDir = config && typeof config.baselineDir === 'string';
-  if (!hasBaselineDir) {
-    return defaultDir;
-  }
-
-  const baselineDir = config.baselineDir as string;
-  return path.join(tmpDir, baselineDir);
 }
 
 /**
@@ -65,7 +48,7 @@ function countSnapshots({ snapshotsDir }: { snapshotsDir: string }): number {
 }
 
 /**
- * Recursively counts files in a directory.
+ * Recursively counts PNG snapshot files in a directory.
  */
 function countFilesRecursive({ dir }: { dir: string }): number {
   let count = 0;
@@ -78,7 +61,8 @@ function countFilesRecursive({ dir }: { dir: string }): number {
 
     if (isDirectory) {
       count += countFilesRecursive({ dir: fullPath });
-    } else if (isFile) {
+    } else if (isFile && entry.name.endsWith('.png')) {
+      // Only count PNG files (snapshots)
       count++;
     }
   }

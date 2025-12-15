@@ -9,8 +9,6 @@ import waitOn from 'wait-on';
  * Uses Vizstro's own implementation - completely self-contained.
  */
 async function startStorybook({ port, tmpDir }: { tmpDir: string; port: number }): Promise<number> {
-  console.log('[vizstro-baseline] Building Storybook');
-
   const isPortAvailable = checkPortAvailability({ port });
   if (!isPortAvailable) {
     throw new Error(`Port ${port} is in use; set a different port or free the port.`);
@@ -18,10 +16,6 @@ async function startStorybook({ port, tmpDir }: { tmpDir: string; port: number }
 
   buildStorybook({ tmpDir });
   cacheStoryIndex({ tmpDir });
-
-  console.log(
-    `[vizstro-baseline] Serving Storybook from ${tmpDir}/storybook-static on port ${port}`,
-  );
 
   const serverPid = serveStorybook({ port, tmpDir });
   await waitForStorybook({ port });
@@ -51,12 +45,28 @@ function checkPortAvailability({ port }: { port: number }): boolean {
 
 /**
  * Builds Storybook using npx (works regardless of package manager).
+ * Suppresses verbose output, only shows errors.
  */
 function buildStorybook({ tmpDir }: { tmpDir: string }): void {
-  execSync('npx storybook build', {
-    cwd: tmpDir,
-    stdio: 'inherit',
-  });
+  try {
+    execSync('npx storybook build', {
+      cwd: tmpDir,
+      stdio: 'pipe', // Suppress verbose output
+    });
+  } catch (error) {
+    // On error, show the output
+    if (error instanceof Error && 'stdout' in error) {
+      const stdout = (error as { stdout?: Buffer }).stdout;
+      const stderr = (error as { stderr?: Buffer }).stderr;
+      if (stdout) {
+        console.error(stdout.toString());
+      }
+      if (stderr) {
+        console.error(stderr.toString());
+      }
+    }
+    throw error;
+  }
 }
 
 /**

@@ -2,8 +2,11 @@ import fs from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import simpleGit from 'simple-git';
-import { getBistroMode, readConfig } from '@vizstro/core/src/chefVizConfig';
-import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
+import { getBistroMode, readConfig } from '@vizstro/core/dist/chefVizConfig.js';
+import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
+import createSpinner from '@vizstro/shared/dist/utils/createSpinner.js';
+import getValidatedBaselineGitStatus from '@vizstro/shared/dist/utils/getValidatedBaselineGitStatus.js';
+import isCI from '@vizstro/shared/dist/utils/isCI.js';
 import {
   exportBaselineTree,
   getSummary,
@@ -12,7 +15,7 @@ import {
   startStorybook,
   syncArtifacts,
   validatePrereqs,
-} from './helpers';
+} from './helpers/index.js';
 import type { CleanupArgs } from './types';
 
 /**
@@ -37,82 +40,130 @@ async function tessSync({
 }): Promise<void> {
   const config = readConfig({ projectRoot });
   const finalBistroMode = bistroMode ?? getBistroMode({});
+  const inCI = isCI();
   const git = simpleGit(projectRoot);
   let tmpDir = '';
   let serverPid: number | null = null;
+
+  // Warn if syncing local baselines in CI (but allow it)
+  if (inCI) {
+    console.warn(
+      bistroFormatter.info({
+        bistroMode: finalBistroMode,
+        message:
+          `⚠️  WARNING: Syncing local baselines in CI environment.\n\n` +
+          `CI baselines (GitHub artifacts, S3, or Vizstro Cloud) are the recommended source of truth.\n` +
+          `Local baseline sync should typically only happen in local development.\n\n` +
+          `Continuing with local baseline sync...`,
+      }),
+    );
+  }
+
+  // Validate baseline source is local
+  if (config.baselineSource.type !== 'local') {
+    throw new Error(
+      `❌ Baseline sync only works with local baseline source.\n\n` +
+        `Current baseline source: ${config.baselineSource.type}\n` +
+        `Change baselineSource.type to "local" in vizstro.config.json`,
+    );
+  }
 
   const cleanup = createCleanup();
   setupCleanupHandlers({ cleanup });
 
   try {
-    logProgress({
-      bistroMode: finalBistroMode,
-      emoji: '📋',
-      message: 'Validating prerequisites...',
+    // Condensed validation with spinner
+    const validationSpinner = createSpinner({
+      text: 'Preparing workspace...',
     });
+    validationSpinner.start();
+
     await validatePrereqs({
       baselineRef,
       git,
       skipStatusCheck,
     });
 
-    tmpDir = createTempDirectory();
-    logProgress({ bistroMode: finalBistroMode, message: `Using temp directory: ${tmpDir}` });
-
-    logProgress({
-      bistroMode: finalBistroMode,
-      emoji: '📦',
-      message: `Exporting baseline tree from ${baselineRef}...`,
+    const gitStatus = await getValidatedBaselineGitStatus({
+      baselineDir: config.baselineDir,
+      projectRoot,
     });
+
+    tmpDir = createTempDirectory();
+    validationSpinner.succeed(
+      bistroFormatter.middle({
+        bistroMode: finalBistroMode,
+        message: `Workspace ready (temp: ${path.basename(tmpDir)})`,
+      }),
+    );
+
+    if (gitStatus.isTracked) {
+      console.warn(
+        bistroFormatter.info({
+          bistroMode: finalBistroMode,
+          message: gitStatus.message,
+        }),
+      );
+      // Always allow continuation - defensive validation, not restrictive
+    }
+
+    // Export baseline tree with spinner
+    const exportSpinner = createSpinner({
+      text: `Exporting baseline tree from ${baselineRef}...`,
+    });
+    exportSpinner.start();
     await exportBaselineTree({
       baselineRef,
       projectRoot,
       tmpDir,
     });
+    exportSpinner.succeed();
 
     process.chdir(tmpDir);
 
-    logProgress({
-      bistroMode: finalBistroMode,
-      emoji: '📥',
-      message: 'Installing dependencies...',
+    // Install dependencies with spinner
+    const installSpinner = createSpinner({
+      text: 'Installing dependencies...',
     });
+    installSpinner.start();
     await installDependencies({ tmpDir });
+    installSpinner.succeed();
 
-    logProgress({
-      bistroMode: finalBistroMode,
-      emoji: '🏗️',
-      message: 'Building and starting Storybook...',
+    // Build and start Storybook with spinner
+    const storybookSpinner = createSpinner({
+      text: 'Building and starting Storybook...',
     });
+    storybookSpinner.start();
     serverPid = await startStorybook({
       port: storybookPort,
       tmpDir,
     });
+    storybookSpinner.succeed();
 
-    logProgress({
-      bistroMode: finalBistroMode,
-      emoji: '🍳',
-      message: 'Running visual regression tests to capture baselines...',
-    });
+    // Run VRT update (progress is handled inside tessDiff)
     await runVrtUpdate({
+      bistroMode: finalBistroMode,
+      originalProjectRoot: projectRoot,
       port: storybookPort,
       tmpDir,
     });
 
     process.chdir(projectRoot);
 
-    logProgress({
-      bistroMode: finalBistroMode,
-      emoji: '📤',
-      message: 'Syncing artifacts back to working tree...',
+    // Sync artifacts with spinner
+    const syncSpinner = createSpinner({
+      text: 'Syncing artifacts back to working tree...',
     });
+    syncSpinner.start();
     await syncArtifacts({
       baselineDir: config.baselineDir,
       projectRoot,
       tmpDir,
     });
+    syncSpinner.succeed();
 
     await getSummary({
+      baselineDir: config.baselineDir,
       baselineRef,
       bistroMode: finalBistroMode,
       port: storybookPort,
@@ -176,22 +227,22 @@ function createTempDirectory(): string {
 /**
  * Helper to log progress messages with consistent formatting.
  */
-function logProgress({
-  bistroMode,
-  emoji,
-  message,
-}: {
-  bistroMode: boolean;
-  emoji?: string;
-  message: string;
-}): void {
-  console.log(
-    bistroFormatter.middle({
-      bistroMode,
-      emoji,
-      message,
-    }),
-  );
-}
+// function logProgress({
+//   bistroMode,
+//   emoji,
+//   message,
+// }: {
+//   bistroMode: boolean;
+//   emoji?: string;
+//   message: string;
+// }): void {
+//   console.log(
+//     bistroFormatter.middle({
+//       bistroMode,
+//       emoji,
+//       message,
+//     }),
+//   );
+// }
 
 export default tessSync;

@@ -1,5 +1,5 @@
 import fs from 'fs';
-import type { StoryData } from '../types';
+import type { StoryData } from '../types.js';
 
 type StoryDataIndex = {
   entries?: Record<string, StoryData>;

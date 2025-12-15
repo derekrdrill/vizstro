@@ -1,4 +1,4 @@
-import { VIZSTRO_BODY_SELECTOR, VIZSTRO_ROOT_SELECTOR } from '@vizstro/shared/src/constants';
+import { VIZSTRO_BODY_SELECTOR, VIZSTRO_ROOT_SELECTOR } from '@vizstro/shared/dist/constants.js';
 import type { Locator, Page } from '@playwright/test';
 
 /**

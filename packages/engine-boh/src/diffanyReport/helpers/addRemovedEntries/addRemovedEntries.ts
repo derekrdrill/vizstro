@@ -1,12 +1,12 @@
 import fs from 'fs';
 import path from 'path';
-import { VIZSTRO_RESULTS_SUBPATH } from '@vizstro/shared/src/constants';
-import type { DiffEntry } from '../../types';
+import { VIZSTRO_RESULTS_SUBPATH } from '@vizstro/shared/dist/constants.js';
+import type { DiffEntry } from '../../types/index.js';
 import {
   getDisplayFields,
   getNameWithoutPlatformSuffix,
   getPosixRelativePath,
-} from '../getSnapshotEntries/getSnapshotEntries';
+} from '../getSnapshotEntries/getSnapshotEntries.js';
 
 /**
  * Adds entries for removed snapshots by comparing baseline images against the current index.

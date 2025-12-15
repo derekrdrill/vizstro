@@ -1,11 +1,11 @@
 import fs from 'fs';
 import path from 'path';
-import { getBistroMode, readConfig } from '@vizstro/core/src/chefVizConfig';
-import { VIZSTRO_DIFFS_JSON_FILENAME } from '@vizstro/shared/src/constants';
-import bistroFormatter from '@vizstro/shared/src/utils/bistroFormatter';
-import getStoryData from '@vizstro/shared/src/utils/getStoryData';
+import { getBistroMode, readConfig } from '@vizstro/core/dist/chefVizConfig.js';
+import { VIZSTRO_DIFFS_JSON_FILENAME } from '@vizstro/shared/dist/constants.js';
+import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
+import getStoryData from '@vizstro/shared/dist/utils/getStoryData.js';
 import type { DiffResult } from '../tessDiff/types';
-import { addRemovedEntries, getSnapshotEntries } from './helpers';
+import { addRemovedEntries, getSnapshotEntries } from './helpers/index.js';
 import type { DiffEntry } from './types';
 
 /**

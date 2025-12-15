@@ -1,4 +1,4 @@
-import type { StoryData } from '@vizstro/shared/src/types';
+import type { StoryData } from '@vizstro/shared/dist/types.js';
 
 /**
  * Options for running tessDiff.
