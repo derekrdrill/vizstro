@@ -1,5 +1,7 @@
 /**
  * Simple spinner implementation that works reliably.
+ * Note: Spinner animation may pause during blocking operations (like execSync),
+ * but will resume when the event loop is free again.
  */
 class SimpleSpinner {
   private intervalId: NodeJS.Timeout | null = null;
@@ -7,6 +9,7 @@ class SimpleSpinner {
   private frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
   private frameIndex = 0;
   private isRunning = false;
+  private lastWrite = '';
 
   constructor({ text }: { text: string }) {
     this.text = text;
@@ -18,23 +21,31 @@ class SimpleSpinner {
     }
     this.isRunning = true;
     this.frameIndex = 0;
-    process.stdout.write(`\r${this.frames[0]} ${this.text}`);
-    this.intervalId = setInterval(() => {
-      this.frameIndex = (this.frameIndex + 1) % this.frames.length;
-      process.stdout.write(`\r${this.frames[this.frameIndex]} ${this.text}`);
-    }, 100);
+    this.lastWrite = `${this.frames[0]} ${this.text}`;
+    process.stdout.write(`\r${this.lastWrite}`);
+
+    // Use setImmediate to ensure the first frame is written before starting the interval
+    setImmediate(() => {
+      this.intervalId = setInterval(() => {
+        this.frameIndex = (this.frameIndex + 1) % this.frames.length;
+        this.lastWrite = `${this.frames[this.frameIndex]} ${this.text}`;
+        process.stdout.write(`\r${this.lastWrite}`);
+      }, 80); // Slightly faster animation
+    });
   }
 
   succeed(message?: string): void {
     this.stop();
     const finalMessage = message || this.text;
-    process.stdout.write(`\r✔ ${finalMessage}\n`);
+    // Clear the line and write success message
+    process.stdout.write(`\r${' '.repeat(this.lastWrite.length)}\r✔ ${finalMessage}\n`);
   }
 
   fail(message?: string): void {
     this.stop();
     const finalMessage = message || this.text;
-    process.stdout.write(`\r✖ ${finalMessage}\n`);
+    // Clear the line and write failure message
+    process.stdout.write(`\r${' '.repeat(this.lastWrite.length)}\r✖ ${finalMessage}\n`);
   }
 
   stop(): void {
@@ -43,6 +54,12 @@ class SimpleSpinner {
       this.intervalId = null;
     }
     this.isRunning = false;
+  }
+
+  clear(): void {
+    this.stop();
+    // Clear the line without printing anything
+    process.stdout.write(`\r${' '.repeat(this.lastWrite.length)}\r`);
   }
 }
 

@@ -1,4 +1,5 @@
 import fs from 'fs';
+import fsPromises from 'fs/promises';
 import path from 'path';
 
 /**
@@ -14,7 +15,8 @@ async function syncArtifacts({
   projectRoot: string;
   baselineDir: string;
 }): Promise<void> {
-  console.log('[vizstro-baseline] Copying snapshots back to working tree');
+  // Note: Progress message is handled by the spinner in the caller
+  // Removed console.log to avoid interfering with spinner display
 
   const sourceSnapshotsDir = getSourceSnapshotsDir({ tmpDir });
   const targetSnapshotsDir = path.join(projectRoot, baselineDir);
@@ -23,10 +25,10 @@ async function syncArtifacts({
 
   const hasSourceSnapshots = fs.existsSync(sourceSnapshotsDir);
   if (hasSourceSnapshots) {
-    copySnapshots({ sourceSnapshotsDir, targetSnapshotsDir });
+    await copySnapshots({ sourceSnapshotsDir, targetSnapshotsDir });
   }
 
-  copyStoryIndexCache({ projectRoot, tmpDir });
+  await copyStoryIndexCache({ projectRoot, tmpDir });
   ensureGitignoreEntry({ projectRoot });
 }
 
@@ -63,67 +65,80 @@ function ensureTargetDirectoryExists({ targetSnapshotsDir }: { targetSnapshotsDi
 
 /**
  * Copies snapshots from source to target (rsync -a --delete equivalent).
+ * Uses simple parallel copy for all tiers - we delete files first anyway.
  */
-function copySnapshots({
+async function copySnapshots({
   sourceSnapshotsDir,
   targetSnapshotsDir,
 }: {
   sourceSnapshotsDir: string;
   targetSnapshotsDir: string;
-}): void {
+}): Promise<void> {
   // Remove existing snapshots in target (--delete flag)
-  removeExistingSnapshots({ targetSnapshotsDir });
+  await removeExistingSnapshots({ targetSnapshotsDir });
 
   // Copy all files recursively (-a flag: archive mode, preserve attributes)
-  copyRecursive({ dest: targetSnapshotsDir, src: sourceSnapshotsDir });
+  await copyRecursive({ dest: targetSnapshotsDir, src: sourceSnapshotsDir });
 }
 
 /**
  * Removes existing snapshots in target directory.
  */
-function removeExistingSnapshots({ targetSnapshotsDir }: { targetSnapshotsDir: string }): void {
+async function removeExistingSnapshots({
+  targetSnapshotsDir,
+}: {
+  targetSnapshotsDir: string;
+}): Promise<void> {
   const hasTargetDir = fs.existsSync(targetSnapshotsDir);
   if (!hasTargetDir) {
     return;
   }
 
-  const existingFiles = fs.readdirSync(targetSnapshotsDir);
-  for (const file of existingFiles) {
-    const filePath = path.join(targetSnapshotsDir, file);
-    fs.rmSync(filePath, { force: true, recursive: true });
-  }
+  const existingFiles = await fsPromises.readdir(targetSnapshotsDir);
+  await Promise.all(
+    existingFiles.map(file => {
+      const filePath = path.join(targetSnapshotsDir, file);
+      return fsPromises.rm(filePath, { force: true, recursive: true });
+    }),
+  );
 }
 
 /**
  * Copies files recursively from source to destination.
+ * Uses async operations to allow spinner animation during file copying.
+ * Note: We use simple copy for all tiers - the "smart" copy optimization was removed
+ * because we delete all files first anyway, making the optimization pointless.
  */
-function copyRecursive({ dest, src }: { src: string; dest: string }): void {
-  const entries = fs.readdirSync(src, { withFileTypes: true });
+async function copyRecursive({ dest, src }: { src: string; dest: string }): Promise<void> {
+  const entries = await fsPromises.readdir(src, { withFileTypes: true });
 
-  for (const entry of entries) {
-    const srcPath = path.join(src, entry.name);
-    const destPath = path.join(dest, entry.name);
+  // Copy all files in parallel (fast and simple)
+  await Promise.all(
+    entries.map(async entry => {
+      const srcPath = path.join(src, entry.name);
+      const destPath = path.join(dest, entry.name);
 
-    const isDirectory = entry.isDirectory();
-    if (isDirectory) {
-      fs.mkdirSync(destPath, { recursive: true });
-      copyRecursive({ dest: destPath, src: srcPath });
-    } else {
-      fs.copyFileSync(srcPath, destPath);
-    }
-  }
+      const isDirectory = entry.isDirectory();
+      if (isDirectory) {
+        await fsPromises.mkdir(destPath, { recursive: true });
+        await copyRecursive({ dest: destPath, src: srcPath });
+      } else {
+        await fsPromises.copyFile(srcPath, destPath);
+      }
+    }),
+  );
 }
 
 /**
  * Copies story index cache if it exists.
  */
-function copyStoryIndexCache({
+async function copyStoryIndexCache({
   projectRoot,
   tmpDir,
 }: {
   tmpDir: string;
   projectRoot: string;
-}): void {
+}): Promise<void> {
   const sourceCache = path.join(tmpDir, 'vizstro', 'story-index-cache.json');
   const targetCache = path.join(projectRoot, 'vizstro', 'story-index-cache.json');
 
@@ -132,8 +147,8 @@ function copyStoryIndexCache({
     return;
   }
 
-  fs.mkdirSync(path.dirname(targetCache), { recursive: true });
-  fs.copyFileSync(sourceCache, targetCache);
+  await fsPromises.mkdir(path.dirname(targetCache), { recursive: true });
+  await fsPromises.copyFile(sourceCache, targetCache);
 }
 
 /**

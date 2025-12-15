@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { getBistroMode, readConfig } from '@vizstro/core/dist/chefVizConfig.js';
 import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
+import createSpinner from '@vizstro/shared/dist/utils/createSpinner.js';
 import getBaselineDir from '@vizstro/shared/dist/utils/getBaselineDir.js';
 import getStoryData from '@vizstro/shared/dist/utils/getStoryData.js';
 import getValidatedBaselineGitStatus from '@vizstro/shared/dist/utils/getValidatedBaselineGitStatus.js';
@@ -103,11 +104,13 @@ async function tessDiff({
   });
 
   // Apply dependency graph filtering if enabled and no explicit stories provided
+  // Note: Dependency graph is skipped during sync (update mode) - we need all baselines
   const storiesToTest = await getFilteredStories({
     allStories,
     config,
     projectRoot,
     stories,
+    update,
   });
 
   const filteredCount = allStories.length - storiesToTest.length;
@@ -119,8 +122,8 @@ async function tessDiff({
     });
   }
 
-  // Get worker count from config (already validated: free tier max 3, pro tier unlimited)
-  // Default to 3 workers if no config (free tier default)
+  // Get worker count from config (defaults to 3 for all tiers)
+  // Note: Worker count is not a tier differentiator - optimal is usually 2-4 workers
   const workerCount = config?.parallelization?.workers || 3;
 
   try {
@@ -138,14 +141,41 @@ async function tessDiff({
     }
 
     // Run the test file using Playwright's test runner
-    logProgress({
-      bistroMode: finalBistroMode,
-      emoji: '🍳',
-      message: 'Running visual regression tests...',
+    // Start spinner until first test result appears
+    const testSpinner = createSpinner({
+      text: 'Running visual regression tests...',
     });
+    testSpinner.start();
 
+    let completedCount = 0;
+    const totalStories = storiesToTest.length;
+
+    // Stream results in real-time as tests complete
     const results = await runTestFile({
       baselineDir: finalBaselineDir,
+      onProgress: result => {
+        // Clear spinner on first data chunk (special flag) or first actual result
+        if (result.storyId === '__clear_spinner__' || completedCount === 0) {
+          if (result.storyId === '__clear_spinner__') {
+            testSpinner.clear();
+            return; // Don't log this dummy result
+          }
+          testSpinner.clear();
+        }
+
+        completedCount++;
+        const story = storiesToTest.find(s => s.id === result.storyId);
+        const storyDisplayName =
+          story && story.title && story.name
+            ? `${story.title} - ${story.name}`
+            : result.storyName || result.storyId;
+
+        logProgress({
+          bistroMode: finalBistroMode,
+          emoji: result.passed ? '✅' : '❌',
+          message: `Completed ${storyDisplayName} (${completedCount}/${totalStories})`,
+        });
+      },
       port: storybookPort,
       projectRoot,
       stories: storiesToTest,
@@ -154,17 +184,23 @@ async function tessDiff({
       workers: workerCount,
     });
 
-    // Log progress for each completed story
-    results.forEach((result, index) => {
-      const story = storiesToTest[index];
-      const storyDisplayName =
-        story.title && story.name ? `${story.title} - ${story.name}` : story.name || story.id;
-      logProgress({
-        bistroMode: finalBistroMode,
-        emoji: result.passed ? '✅' : '❌',
-        message: `Completed ${storyDisplayName} (${index + 1}/${results.length})`,
+    // Clear spinner if it's still running (no results came through callback)
+    testSpinner.clear();
+
+    // Log any remaining results that didn't come through the callback
+    // (fallback in case callback parsing fails)
+    if (completedCount === 0) {
+      results.forEach((result, index) => {
+        const story = storiesToTest[index];
+        const storyDisplayName =
+          story.title && story.name ? `${story.title} - ${story.name}` : story.name || story.id;
+        logProgress({
+          bistroMode: finalBistroMode,
+          emoji: result.passed ? '✅' : '❌',
+          message: `Completed ${storyDisplayName} (${index + 1}/${results.length})`,
+        });
       });
-    });
+    }
 
     return results;
   } finally {
@@ -202,21 +238,30 @@ function getStoriesToTest({
 
 /**
  * Applies dependency graph filtering if enabled.
+ * Note: Dependency graph is only used for diff mode, not for sync (update mode).
+ * During sync, we need to update ALL baselines, not just affected ones.
  */
 async function getFilteredStories({
   allStories,
   config,
   projectRoot,
   stories,
+  update,
 }: {
   allStories: StoryData[];
   config: ReturnType<typeof readConfig> | null;
   projectRoot: string;
   stories?: StoryData[];
+  update?: boolean;
 }): Promise<StoryData[]> {
   // If explicit stories provided, don't apply dependency graph
   if (stories) {
-    return stories;
+    return allStories;
+  }
+
+  // During sync (update mode), always test all stories to update all baselines
+  if (update) {
+    return allStories;
   }
 
   // If no config or dependency graph is disabled, return all stories
@@ -224,7 +269,7 @@ async function getFilteredStories({
     return allStories;
   }
 
-  // Apply dependency graph filtering
+  // Apply dependency graph filtering (only for diff mode)
   const dependencyResult = await tessDependencyGraph({
     gitRef: config.dependencyGraph.gitRef,
     projectRoot,

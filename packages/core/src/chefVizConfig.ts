@@ -35,17 +35,17 @@ function readConfig({ projectRoot = process.cwd() }: { projectRoot?: string }): 
       );
     }
 
-    // Validate worker count (minimum 1, free tier max 3, pro tier max 10)
+    // Validate worker count (minimum 1, maximum 10)
+    // Note: More workers isn't always faster - visual tests are I/O bound (screenshots, network)
+    // Optimal is usually 2-4 workers. Same for all tiers - worker count is not a tier differentiator.
     if (config.parallelization.workers < 1) {
       throw new Error('Worker count must be at least 1.');
     }
 
-    if (config.tier === 'free' && config.parallelization.workers > 3) {
-      throw new Error('Free tier allows maximum 3 workers. Upgrade to Pro for more.');
-    }
-
-    if (config.tier === 'pro' && config.parallelization.workers > 10) {
-      throw new Error('Pro tier allows maximum 10 workers.');
+    if (config.parallelization.workers > 10) {
+      throw new Error(
+        'Worker count cannot exceed 10. More workers can slow down visual tests due to resource contention.',
+      );
     }
 
     return config;
@@ -90,17 +90,17 @@ function updateConfig({
     testSources: { ...config.testSources, ...updates.testSources },
   };
 
-  // Validate worker count after update (minimum 1, free tier max 3, pro tier max 10)
+  // Validate worker count after update (minimum 1, maximum 10)
+  // Note: More workers isn't always faster - visual tests are I/O bound
+  // Same for all tiers - worker count is not a tier differentiator.
   if (updatedConfig.parallelization.workers < 1) {
     throw new Error('Worker count must be at least 1.');
   }
 
-  if (updatedConfig.tier === 'free' && updatedConfig.parallelization.workers > 3) {
-    throw new Error('Free tier allows maximum 3 workers. Upgrade to Pro for more.');
-  }
-
-  if (updatedConfig.tier === 'pro' && updatedConfig.parallelization.workers > 10) {
-    throw new Error('Pro tier allows maximum 10 workers.');
+  if (updatedConfig.parallelization.workers > 10) {
+    throw new Error(
+      'Worker count cannot exceed 10. More workers can slow down visual tests due to resource contention.',
+    );
   }
 
   // Write updated config

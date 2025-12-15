@@ -12,6 +12,8 @@ const DEFAULT_CONFIG: VizstroConfig = {
     enabled: true,
     gitRef: 'main',
   },
+  // Worker count is not a tier differentiator - optimal is usually 2-4 workers
+  // Visual tests are I/O bound (screenshots, network), so more workers don't always help
   parallelization: {
     workers: 3,
   },

@@ -14,7 +14,7 @@ async function startStorybook({ port, tmpDir }: { tmpDir: string; port: number }
     throw new Error(`Port ${port} is in use; set a different port or free the port.`);
   }
 
-  buildStorybook({ tmpDir });
+  await buildStorybook({ tmpDir });
   cacheStoryIndex({ tmpDir });
 
   const serverPid = serveStorybook({ port, tmpDir });
@@ -45,28 +45,90 @@ function checkPortAvailability({ port }: { port: number }): boolean {
 
 /**
  * Builds Storybook using npx (works regardless of package manager).
+ * Pro tier: Uses build cache for faster rebuilds.
+ * Free tier: Standard build (still fast and reliable).
  * Suppresses verbose output, only shows errors.
+ * Uses spawn instead of execSync to allow spinner animation during the operation.
  */
-function buildStorybook({ tmpDir }: { tmpDir: string }): void {
-  try {
-    execSync('npx storybook build', {
+async function buildStorybook({ tmpDir }: { tmpDir: string }): Promise<void> {
+  return new Promise((resolve, reject) => {
+    // Storybook build (both tiers use standard build - Storybook handles caching internally)
+    const proc = spawn('npx', ['storybook', 'build'], {
       cwd: tmpDir,
-      stdio: 'pipe', // Suppress verbose output
+      env: {
+        ...process.env,
+        // Suppress webpack progress output
+        WEBPACK_PROGRESS: 'false',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'], // Suppress verbose output
     });
-  } catch (error) {
-    // On error, show the output
-    if (error instanceof Error && 'stdout' in error) {
-      const stdout = (error as { stdout?: Buffer }).stdout;
-      const stderr = (error as { stderr?: Buffer }).stderr;
-      if (stdout) {
-        console.error(stdout.toString());
+
+    let stdout = '';
+    let stderr = '';
+
+    proc.stdout?.on('data', data => {
+      const output = data.toString();
+      stdout += output;
+      // Filter out webpack progress messages (they're verbose and not useful)
+      if (!output.includes('[webpack.Progress]')) {
+        // Only show non-progress output if it's an error or warning
+        if (
+          output.includes('Error') ||
+          output.includes('error') ||
+          output.includes('Warning') ||
+          output.includes('warning')
+        ) {
+          console.error(output);
+        }
       }
-      if (stderr) {
-        console.error(stderr.toString());
+    });
+
+    proc.stderr?.on('data', data => {
+      const output = data.toString();
+      stderr += output;
+      // Filter out webpack progress messages
+      if (!output.includes('[webpack.Progress]')) {
+        // Show errors and warnings
+        if (
+          output.includes('Error') ||
+          output.includes('error') ||
+          output.includes('Warning') ||
+          output.includes('warning')
+        ) {
+          console.error(output);
+        }
       }
-    }
-    throw error;
-  }
+    });
+
+    proc.on('close', code => {
+      if (code !== 0) {
+        // On failure, show the actual error (filtered output)
+        const errorOutput = stderr || stdout;
+        if (errorOutput) {
+          // Filter out progress messages and show actual errors
+          const errors = errorOutput
+            .split('\n')
+            .filter(
+              line =>
+                !line.includes('[webpack.Progress]') &&
+                (line.includes('Error') || line.includes('error') || line.trim().length > 0),
+            )
+            .join('\n');
+          if (errors.trim()) {
+            console.error('\n❌ Storybook build errors:');
+            console.error(errors);
+          }
+        }
+        reject(new Error(`storybook build failed with code ${code}`));
+      } else {
+        resolve();
+      }
+    });
+
+    proc.on('error', error => {
+      reject(error);
+    });
+  });
 }
 
 /**

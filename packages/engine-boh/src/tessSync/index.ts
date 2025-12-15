@@ -126,7 +126,7 @@ async function tessSync({
       text: 'Installing dependencies...',
     });
     installSpinner.start();
-    await installDependencies({ tmpDir });
+    await installDependencies({ tier: config.tier, tmpDir });
     installSpinner.succeed();
 
     // Build and start Storybook with spinner

@@ -17,6 +17,7 @@ async function sync(options: SyncOptions): Promise<void> {
   // Store original project root before tessSync changes directories
   const projectRoot = process.cwd();
   let bistroMode: boolean;
+  const startTime = Date.now();
 
   try {
     const baselineRef = options.baselineRef || 'main';
@@ -39,11 +40,17 @@ async function sync(options: SyncOptions): Promise<void> {
       storybookPort,
     });
 
+    const elapsedMs = Date.now() - startTime;
+    const elapsedSeconds = Math.floor(elapsedMs / 1000);
+    const minutes = Math.floor(elapsedSeconds / 60);
+    const seconds = elapsedSeconds % 60;
+    const timeString = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+
     console.log(
       bistroFormatter.end({
         bistroMode,
         character: 'tess',
-        message: 'Baselines synced successfully',
+        message: `Baselines synced successfully in (${timeString})`,
       }),
     );
   } catch (error) {
