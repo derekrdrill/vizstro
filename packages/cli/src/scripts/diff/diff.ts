@@ -2,38 +2,26 @@ import { getBistroMode } from '@vizstro/core/dist/chefVizConfig.js';
 import tessDiff from '@vizstro/engine-boh/dist/tessDiff/index.js';
 import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 
-type DiffOptions = {
-  port?: string;
-  update?: boolean;
-  bistroMode?: boolean;
-};
-
-/**
- * Run visual regression diff.
- * Sous Tess & Diffany work together to compare and present differences.
- */
-async function diff(options: DiffOptions): Promise<void> {
+async function diff(): Promise<void> {
   try {
-    const port = options.port ? Number(options.port) : undefined;
-    const update = options.update || false;
-    const bistroMode = getBistroMode({ cliOverride: options.bistroMode });
+    const bistroMode = getBistroMode({});
 
     console.log(
       bistroFormatter.start({
         bistroMode,
         character: 'tess',
-        message: update ? 'Updating snapshots...' : 'Running visual regression tests...',
+        message: 'Running visual regression tests...',
       }),
     );
 
-    const results = await tessDiff({
-      bistroMode,
-      port,
-      update,
-    });
+    const results = await tessDiff({});
 
-    const passedCount = results.filter(result => result.passed).length;
+    const passedCount = results.filter(r => r.passed).length;
     const failedCount = results.length - passedCount;
+
+    if (passedCount === results.length && results.length > 0) {
+      console.log('✅ No visual diffs detected for any story.');
+    }
 
     console.log(
       bistroFormatter.end({
@@ -46,17 +34,17 @@ async function diff(options: DiffOptions): Promise<void> {
     if (failedCount > 0) {
       console.log('\nFailed tests:');
       results
-        .filter(result => !result.passed)
-        .forEach(result => {
-          console.log(`  - ${result.storyName || result.storyId}`);
-          if (result.error) {
-            console.log(`    Error: ${result.error}`);
+        .filter(r => !r.passed)
+        .forEach(r => {
+          console.log(`  - ${r.storyName || r.storyId}`);
+          if (r.error) {
+            console.log(`    Error: ${r.error}`);
           }
         });
       process.exit(1);
     }
   } catch (error) {
-    const bistroMode = getBistroMode({ cliOverride: options.bistroMode });
+    const bistroMode = getBistroMode({});
     console.error(
       bistroFormatter.error({
         bistroMode,

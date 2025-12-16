@@ -1,4 +1,5 @@
 import fs from 'fs';
+import path from 'path';
 import type { StoryData } from '../types.js';
 
 type StoryDataIndex = {
@@ -8,19 +9,25 @@ type StoryDataIndex = {
 
 /**
  * Reads the Storybook index file and returns story entries, excluding docs.
- * @returns StoryData[] list of snapshot-able stories from the Storybook index
  */
 function getStoryData({ indexPath }: { indexPath: string }): StoryData[] {
-  const hasStorybookIndex = fs.existsSync(indexPath);
+  const normalizedPath = path.resolve(indexPath);
 
-  if (!hasStorybookIndex) {
+  if (!fs.existsSync(normalizedPath)) {
     throw new Error(
-      `${indexPath} not found. Run \`yarn build-storybook\` or \`npm run storybook:build\` first.`,
+      `Storybook index not found at ${normalizedPath}. Run \`yarn build-storybook\` or \`npm run storybook:build\` first.`,
     );
   }
 
-  // Load the Storybook index produced by build-storybook
-  const storyDataIndex = JSON.parse(fs.readFileSync(indexPath, 'utf8')) as StoryDataIndex;
+  const stats = fs.statSync(normalizedPath);
+  if (!stats.isFile()) {
+    throw new Error(
+      `${normalizedPath} is a directory, not a file. Expected path to index.json file.`,
+    );
+  }
+
+  const fileContent = fs.readFileSync(normalizedPath, 'utf8');
+  const storyDataIndex = JSON.parse(fileContent) as StoryDataIndex;
 
   // Filter out docs-only entries; we only want snapshot stories
   const storyDataEntries = Object.values(storyDataIndex.entries || storyDataIndex.stories || {});

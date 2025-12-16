@@ -1,303 +1,473 @@
+import { execSync, spawn, type ChildProcess } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getBistroMode, readConfig } from '@vizstro/core/dist/chefVizConfig.js';
 import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
-import createSpinner from '@vizstro/shared/dist/utils/createSpinner.js';
-import getBaselineDir from '@vizstro/shared/dist/utils/getBaselineDir.js';
 import getStoryData from '@vizstro/shared/dist/utils/getStoryData.js';
-import getValidatedBaselineGitStatus from '@vizstro/shared/dist/utils/getValidatedBaselineGitStatus.js';
-import type { StoryData } from '@vizstro/shared/dist/types.js';
-import tessDependencyGraph from '../tessDependencyGraph/index.js';
-import getRunningStorybookServer from './helpers/getRunningStorybookServer/getRunningStorybookServer.js';
-import runTestFile from './helpers/runTestFile/runTestFile.js';
-import type { DiffResult, TessDiffOptions } from './types';
+import type { DiffResult } from '@vizstro/shared/dist/types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-/**
- * Runs visual regression tests against Storybook stories.
- * Sous Tess executes the visual tests, comparing current state with baselines.
- *
- * @param options Configuration options
- * @returns Array of diff results for each story
- */
-async function tessDiff({
-  baselineDir,
+const STORYBOOK_READY_TIMEOUT_MS = 60_000;
+const SERVER_MONITOR_INTERVAL_MS = 2_000;
+
+type StoryMeta = {
+  id: string;
+  name?: string;
+  title?: string;
+};
+
+type PlaywrightArtifacts = {
+  configFile: string;
+  resultsFile: string;
+  testFilePath: string;
+};
+
+type PlaywrightJSONResult = {
+  error?: { message?: string };
+  status?: string;
+};
+
+type PlaywrightJSONTest = {
+  error?: { message?: string };
+  results?: PlaywrightJSONResult[];
+  status?: string;
+};
+
+type PlaywrightJSONSpec = {
+  tests?: PlaywrightJSONTest[];
+  title?: string;
+};
+
+type PlaywrightJSONSuite = {
+  specs?: PlaywrightJSONSpec[];
+  suites?: PlaywrightJSONSuite[];
+};
+
+type PlaywrightJSONReport = {
+  suites?: PlaywrightJSONSuite[];
+};
+
+async function buildStorybook({
   bistroMode,
-  port = 6006,
-  projectRoot = process.cwd(),
-  stories,
-  update = false,
-}: TessDiffOptions = {}): Promise<DiffResult[]> {
-  // Try to read config, but allow it to be optional if baselineDir is provided
-  let config: ReturnType<typeof readConfig> | null = null;
-  try {
-    config = readConfig({ projectRoot });
-  } catch (error) {
-    // If config doesn't exist and baselineDir is provided, we can continue with defaults
-    if (!baselineDir) {
-      throw error;
-    }
-    // Otherwise, use defaults for sync operations
+  projectRoot,
+}: {
+  bistroMode: boolean;
+  projectRoot: string;
+}): Promise<void> {
+  const staticDir = path.join(projectRoot, 'storybook-static');
+  if (fs.existsSync(staticDir)) {
+    fs.rmSync(staticDir, { force: true, recursive: true });
   }
 
-  const finalBistroMode = bistroMode ?? getBistroMode({ projectRoot });
-  const storybookPort = port || config?.testSources?.port || 6006;
-
-  // Resolve baseline directory (handles local and CI sources)
-  const resolvedBaselineDir =
-    baselineDir ||
-    (config
-      ? await getBaselineDir({
-          baselineDir: config.baselineDir,
-          baselineSource: config.baselineSource,
-          projectRoot,
-        })
-      : null);
-
-  if (!resolvedBaselineDir) {
-    throw new Error('baselineDir is required when config is not available');
-  }
-
-  const finalBaselineDir = resolvedBaselineDir;
-
-  // Validate baseline git status (only for local baselines and when config exists)
-  if (config && config.baselineSource.type === 'local') {
-    logProgress({
-      bistroMode: finalBistroMode,
-      emoji: '🔍',
-      message: 'Validating baseline git status...',
-    });
-    const gitStatus = await getValidatedBaselineGitStatus({
-      baselineDir: config.baselineDir,
-      projectRoot,
-    });
-
-    if (gitStatus.isTracked) {
-      console.warn(
-        bistroFormatter.info({
-          bistroMode: finalBistroMode,
-          message: gitStatus.message,
-        }),
-      );
-      // Always allow continuation - defensive validation, not restrictive
-    }
-  }
-
-  // Get running Storybook server (build and serve if needed)
-  const serverPid = await getRunningStorybookServer({
-    bistroMode: finalBistroMode,
-    port: storybookPort,
-    projectRoot,
-  });
-  const shouldCleanupServer = serverPid !== null;
-
-  // Get all stories first
-  const allStories = getStoriesToTest({ config, projectRoot, stories });
-
-  logProgress({
-    bistroMode: finalBistroMode,
-    emoji: '📚',
-    message: `Found ${allStories.length} stories to test`,
-  });
-
-  // Apply dependency graph filtering if enabled and no explicit stories provided
-  // Note: Dependency graph is skipped during sync (update mode) - we need all baselines
-  const storiesToTest = await getFilteredStories({
-    allStories,
-    config,
-    projectRoot,
-    stories,
-    update,
-  });
-
-  const filteredCount = allStories.length - storiesToTest.length;
-  if (filteredCount > 0) {
-    logProgress({
-      bistroMode: finalBistroMode,
-      emoji: '🔍',
-      message: `Dependency graph filtered to ${storiesToTest.length} affected stories`,
-    });
-  }
-
-  // Get worker count from config (defaults to 3 for all tiers)
-  // Note: Worker count is not a tier differentiator - optimal is usually 2-4 workers
-  const workerCount = config?.parallelization?.workers || 3;
+  console.log(
+    bistroFormatter.middle({
+      bistroMode,
+      emoji: '🔨',
+      message: 'Building Storybook...',
+    }),
+  );
 
   try {
-    // Use the test file from Vizstro repo (no generation needed in user's project)
-    // This allows us to use toMatchSnapshot() within Playwright's test context
-    // The test file reads configuration from environment variables
-    // Note: __dirname points to dist/tessDiff after compilation
-    const testFile = path.join(__dirname, 'visual.test.js');
+    execSync('npm run storybook:build', { cwd: projectRoot, stdio: 'inherit' });
+  } catch {
+    try {
+      execSync('yarn storybook:build', { cwd: projectRoot, stdio: 'inherit' });
+    } catch {
+      throw new Error('Failed to build Storybook. Make sure a storybook:build script exists.');
+    }
+  }
+}
 
-    // Verify test file exists (helpful for debugging)
-    if (!fs.existsSync(testFile)) {
+function startStorybookServer({
+  port,
+  projectRoot,
+}: {
+  port: number;
+  projectRoot: string;
+}): ChildProcess {
+  const serverProc = spawn('npx', ['http-server', 'storybook-static', '-p', port.toString()], {
+    cwd: projectRoot,
+    detached: false,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  if (process.env.DEBUG_VIZSTRO) {
+    serverProc.stdout?.on('data', data => {
+      process.stdout.write(`[DEBUG SB STDOUT] ${data.toString()}`);
+    });
+    serverProc.stderr?.on('data', data => {
+      process.stderr.write(`[DEBUG SB STDERR] ${data.toString()}`);
+    });
+  }
+
+  return serverProc;
+}
+
+async function waitForStorybook({
+  port,
+  serverProc,
+}: {
+  port: number;
+  serverProc: ChildProcess;
+}): Promise<void> {
+  const start = Date.now();
+
+  while (Date.now() - start < STORYBOOK_READY_TIMEOUT_MS) {
+    if (serverProc.exitCode !== null || serverProc.killed) {
       throw new Error(
-        `Test file not found at ${testFile}. Make sure you've built the project with 'pnpm build'.`,
+        `Storybook server exited before it was ready (code ${serverProc.exitCode ?? 'unknown'})`,
       );
     }
 
-    // Run the test file using Playwright's test runner
-    // Start spinner until first test result appears
-    const testSpinner = createSpinner({
-      text: 'Running visual regression tests...',
-    });
-    testSpinner.start();
-
-    let completedCount = 0;
-    const totalStories = storiesToTest.length;
-
-    // Stream results in real-time as tests complete
-    const results = await runTestFile({
-      baselineDir: finalBaselineDir,
-      onProgress: result => {
-        // Clear spinner on first data chunk (special flag) or first actual result
-        if (result.storyId === '__clear_spinner__' || completedCount === 0) {
-          if (result.storyId === '__clear_spinner__') {
-            testSpinner.clear();
-            return; // Don't log this dummy result
-          }
-          testSpinner.clear();
-        }
-
-        completedCount++;
-        const story = storiesToTest.find(s => s.id === result.storyId);
-        const storyDisplayName =
-          story && story.title && story.name
-            ? `${story.title} - ${story.name}`
-            : result.storyName || result.storyId;
-
-        logProgress({
-          bistroMode: finalBistroMode,
-          emoji: result.passed ? '✅' : '❌',
-          message: `Completed ${storyDisplayName} (${completedCount}/${totalStories})`,
-        });
-      },
-      port: storybookPort,
-      projectRoot,
-      stories: storiesToTest,
-      testFile,
-      update,
-      workers: workerCount,
-    });
-
-    // Clear spinner if it's still running (no results came through callback)
-    testSpinner.clear();
-
-    // Log any remaining results that didn't come through the callback
-    // (fallback in case callback parsing fails)
-    if (completedCount === 0) {
-      results.forEach((result, index) => {
-        const story = storiesToTest[index];
-        const storyDisplayName =
-          story.title && story.name ? `${story.title} - ${story.name}` : story.name || story.id;
-        logProgress({
-          bistroMode: finalBistroMode,
-          emoji: result.passed ? '✅' : '❌',
-          message: `Completed ${storyDisplayName} (${index + 1}/${results.length})`,
-        });
-      });
+    try {
+      const response = await fetch(`http://localhost:${port}`);
+      if (response.ok) {
+        return;
+      }
+    } catch {
+      // Server not ready yet.
     }
 
-    return results;
-  } finally {
-    // Clean up server if we started it
-    if (shouldCleanupServer && serverPid !== null) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+
+  throw new Error('Storybook failed to start within 60 seconds.');
+}
+
+function preparePlaywrightArtifacts({
+  baselineDir,
+  projectRoot,
+  workers,
+}: {
+  baselineDir: string;
+  projectRoot: string;
+  workers?: number;
+}): PlaywrightArtifacts {
+  const baselinePath = path.resolve(projectRoot, baselineDir);
+  const snapshotsDir = path.join(baselinePath, 'vizstro.visual.test.js-snapshots');
+  const testResultsDir = path.join(projectRoot, 'vizstro', 'test-results');
+  const configFile = path.join(projectRoot, 'playwright.config.vizstro.js');
+  const testFilePath = path.join(projectRoot, 'vizstro.visual.test.js');
+  const resultsFile = path.join(testResultsDir, 'results.json');
+
+  fs.mkdirSync(snapshotsDir, { recursive: true });
+  fs.mkdirSync(testResultsDir, { recursive: true });
+  if (fs.existsSync(resultsFile)) {
+    fs.rmSync(resultsFile);
+  }
+
+  const testFileSource = path.join(__dirname, 'visual.test.js');
+  if (!fs.existsSync(testFileSource)) {
+    throw new Error(
+      `Test file not found at ${testFileSource}. Run "pnpm build" to compile engine-boh.`,
+    );
+  }
+  fs.copyFileSync(testFileSource, testFilePath);
+
+  const workerCount = Number.isFinite(workers) ? workers : 1;
+  const configContent = `module.exports = {
+  testDir: ${JSON.stringify(projectRoot)},
+  testMatch: 'vizstro.visual.test.js',
+  snapshotDir: ${JSON.stringify(snapshotsDir)},
+  snapshotPathTemplate: '{snapshotDir}/{arg}-{platform}{ext}',
+  outputDir: ${JSON.stringify(testResultsDir)},
+  workers: ${workerCount},
+  reporter: [
+    ['list'],
+    ['json', { outputFile: ${JSON.stringify(resultsFile)} }],
+  ],
+};
+`;
+  fs.writeFileSync(configFile, configContent);
+
+  return { configFile, resultsFile, testFilePath };
+}
+
+function cleanupArtifacts({ configFile, resultsFile, testFilePath }: PlaywrightArtifacts): void {
+  const files = [configFile, resultsFile, testFilePath];
+  for (const file of files) {
+    if (file && fs.existsSync(file)) {
       try {
-        process.kill(serverPid);
+        fs.rmSync(file, { force: true, recursive: false });
       } catch {
-        // Process may already be dead
+        // Intentionally ignore cleanup failures.
       }
     }
   }
 }
 
-/**
- * Gets the list of stories to test.
- */
-function getStoriesToTest({
-  config,
-  projectRoot,
+function parseResults({
+  reportPath,
   stories,
 }: {
-  config: ReturnType<typeof readConfig> | null;
-  projectRoot: string;
-  stories?: StoryData[];
-}): StoryData[] {
-  if (stories) {
-    return stories;
+  reportPath: string;
+  stories: StoryMeta[];
+}): DiffResult[] {
+  const titleMap = new Map<string, StoryMeta>();
+  for (const story of stories) {
+    const title = `${story.title || story.id} - ${story.name || story.id}`;
+    titleMap.set(title, story);
   }
 
-  const indexPath = config?.testSources?.indexPath || `${projectRoot}/storybook-static/index.json`;
+  if (!fs.existsSync(reportPath)) {
+    return stories.map(story => ({
+      error: 'Playwright JSON report not found',
+      passed: false,
+      storyId: story.id,
+      storyName: story.name,
+    }));
+  }
 
-  return getStoryData({ indexPath });
+  const report = JSON.parse(fs.readFileSync(reportPath, 'utf8')) as PlaywrightJSONReport;
+
+  const resultByStoryId = new Map<string, DiffResult>();
+
+  function collectFromSuites(suites: PlaywrightJSONSuite[] = []): void {
+    for (const suite of suites) {
+      if (suite.suites) {
+        collectFromSuites(suite.suites);
+      }
+
+      for (const spec of suite.specs || []) {
+        const story = titleMap.get(spec.title || '');
+        if (!story) continue;
+
+        const tests = spec.tests || [];
+        const resultStatuses: string[] = [];
+        let capturedError: string | undefined;
+
+        for (const test of tests) {
+          if (typeof test.status === 'string') {
+            resultStatuses.push(test.status);
+            if (!capturedError && test.error?.message) {
+              capturedError = test.error.message;
+            }
+          }
+
+          for (const run of test.results || []) {
+            if (run.status) {
+              resultStatuses.push(run.status);
+            }
+            if (!capturedError && run.error?.message) {
+              capturedError = run.error.message;
+            }
+          }
+        }
+
+        const passed =
+          resultStatuses.length > 0 && resultStatuses.every(status => status === 'passed');
+        resultByStoryId.set(story.id, {
+          error: passed ? undefined : capturedError || 'Visual diff detected',
+          passed,
+          storyId: story.id,
+          storyName: story.name,
+        });
+      }
+    }
+  }
+
+  collectFromSuites(report.suites);
+
+  return stories.map(story => {
+    const existing = resultByStoryId.get(story.id);
+    return (
+      existing ?? {
+        error: 'Test result not found',
+        passed: false,
+        storyId: story.id,
+        storyName: story.name,
+      }
+    );
+  });
 }
 
-/**
- * Applies dependency graph filtering if enabled.
- * Note: Dependency graph is only used for diff mode, not for sync (update mode).
- * During sync, we need to update ALL baselines, not just affected ones.
- */
-async function getFilteredStories({
-  allStories,
-  config,
+async function runPlaywright({
+  artifacts,
+  bistroMode,
+  indexPath,
   projectRoot,
+  resultsFile,
+  serverProc,
   stories,
+  storybookPort,
   update,
 }: {
-  allStories: StoryData[];
-  config: ReturnType<typeof readConfig> | null;
-  projectRoot: string;
-  stories?: StoryData[];
-  update?: boolean;
-}): Promise<StoryData[]> {
-  // If explicit stories provided, don't apply dependency graph
-  if (stories) {
-    return allStories;
-  }
-
-  // During sync (update mode), always test all stories to update all baselines
-  if (update) {
-    return allStories;
-  }
-
-  // If no config or dependency graph is disabled, return all stories
-  if (!config || !config.dependencyGraph.enabled) {
-    return allStories;
-  }
-
-  // Apply dependency graph filtering (only for diff mode)
-  const dependencyResult = await tessDependencyGraph({
-    gitRef: config.dependencyGraph.gitRef,
-    projectRoot,
-    stories: allStories,
-  });
-
-  return dependencyResult.affectedStories;
-}
-
-/**
- * Helper to log progress messages with consistent formatting.
- */
-function logProgress({
-  bistroMode,
-  emoji,
-  message,
-}: {
+  artifacts: PlaywrightArtifacts;
   bistroMode: boolean;
-  emoji?: string;
-  message: string;
-}): void {
+  indexPath: string;
+  projectRoot: string;
+  resultsFile: string;
+  serverProc: ChildProcess;
+  stories: StoryMeta[];
+  storybookPort: number;
+  update: boolean;
+}): Promise<DiffResult[]> {
   console.log(
     bistroFormatter.middle({
       bistroMode,
-      emoji,
-      message,
+      emoji: '🧪',
+      message: 'Running visual regression tests...',
     }),
   );
+
+  const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  const args = [
+    'playwright',
+    'test',
+    '--config',
+    artifacts.configFile,
+    update ? '--update-snapshots' : '--update-snapshots=none',
+  ];
+
+  return new Promise<DiffResult[]>((resolve, reject) => {
+    let testsFinished = false;
+    let serverExitedEarly = false;
+    let serverExitCode: number | null = null;
+
+    const serverExitListener = (code: number | null) => {
+      serverExitedEarly = !testsFinished;
+      serverExitCode = code;
+    };
+
+    serverProc.on('exit', serverExitListener);
+
+    const serverMonitor = setInterval(() => {
+      if (serverExitedEarly && !testsFinished) {
+        clearInterval(serverMonitor);
+        reject(
+          new Error(
+            `Storybook server exited during test execution (code ${serverExitCode ?? 'unknown'}).`,
+          ),
+        );
+      }
+    }, SERVER_MONITOR_INTERVAL_MS);
+
+    const proc = spawn(npx, args, {
+      cwd: projectRoot,
+      env: {
+        ...process.env,
+        VIZSTRO_PROJECT_ROOT: projectRoot,
+        VIZSTRO_STORY_INDEX_PATH: indexPath,
+        VIZSTRO_STORYBOOK_PORT: String(storybookPort),
+        VIZSTRO_UPDATE: update ? 'true' : 'false',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    proc.stdout?.setEncoding('utf8');
+    proc.stdout?.on('data', data => process.stdout.write(data));
+
+    proc.stderr?.setEncoding('utf8');
+    proc.stderr?.on('data', data => process.stderr.write(data));
+
+    proc.on('close', code => {
+      testsFinished = true;
+      clearInterval(serverMonitor);
+      serverProc.off('exit', serverExitListener);
+
+      try {
+        const parsedResults = parseResults({ reportPath: resultsFile, stories });
+
+        if (code === 0 || update) {
+          resolve(parsedResults);
+        } else {
+          reject(new Error(`Playwright tests failed with exit code ${code}`));
+        }
+      } catch (error) {
+        reject(
+          error instanceof Error ? error : new Error('Failed to parse Playwright JSON report.'),
+        );
+      }
+    });
+
+    proc.on('error', error => {
+      clearInterval(serverMonitor);
+      serverProc.off('exit', serverExitListener);
+      reject(error);
+    });
+  });
+}
+
+async function tessDiff({
+  port = 6006,
+  projectRoot = process.cwd(),
+  update = false,
+}: {
+  port?: number;
+  projectRoot?: string;
+  update?: boolean;
+}): Promise<DiffResult[]> {
+  const config = readConfig({ projectRoot });
+  const bistroMode = getBistroMode({ projectRoot });
+  const storybookPort = port || config.testSources.port || 6006;
+
+  await buildStorybook({ bistroMode, projectRoot });
+
+  console.log(
+    bistroFormatter.middle({
+      bistroMode,
+      emoji: '🍲',
+      message: `Starting Storybook server on port ${storybookPort}...`,
+    }),
+  );
+
+  const serverProc = startStorybookServer({ port: storybookPort, projectRoot });
+
+  try {
+    await waitForStorybook({ port: storybookPort, serverProc });
+
+    console.log(
+      bistroFormatter.middle({
+        bistroMode,
+        emoji: '✔',
+        message: `Storybook ready at http://localhost:${storybookPort}`,
+      }),
+    );
+
+    const storyIndexPath = path.resolve(projectRoot, config.testSources.indexPath);
+    const stories = getStoryData({ indexPath: storyIndexPath });
+
+    console.log(
+      bistroFormatter.middle({
+        bistroMode,
+        emoji: '📚',
+        message: `Found ${stories.length} stories to test`,
+      }),
+    );
+
+    const artifacts = preparePlaywrightArtifacts({
+      baselineDir: config.baselineDir,
+      projectRoot,
+      workers: config.parallelization.workers,
+    });
+
+    try {
+      return await runPlaywright({
+        artifacts,
+        bistroMode,
+        indexPath: storyIndexPath,
+        projectRoot,
+        resultsFile: artifacts.resultsFile,
+        serverProc,
+        stories,
+        storybookPort,
+        update,
+      });
+    } finally {
+      cleanupArtifacts(artifacts);
+    }
+  } finally {
+    if (serverProc && serverProc.pid) {
+      try {
+        serverProc.kill();
+      } catch {
+        // Ignore cleanup issues.
+      }
+    }
+  }
 }
 
 export default tessDiff;

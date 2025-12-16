@@ -1,51 +1,23 @@
 /**
- * Shared TypeScript types for Vizstro
+ * Minimal shared types for Vizstro core functionality
  */
 
-type VizstroTier = 'free' | 'pro';
-
-type TestSourceType = 'storybook' | 'urls' | 'components';
-
 interface TestSources {
-  type: TestSourceType;
-  port?: number;
-  indexPath?: string;
-  urls?: string[];
-}
-
-interface ParallelizationConfig {
-  workers: number;
-}
-
-interface DependencyGraphConfig {
-  enabled: boolean;
-  gitRef: string;
-}
-
-type BaselineSourceType = 'local' | 'github-artifacts' | 's3' | 'vizstro-cloud';
-
-interface BaselineSource {
-  type: BaselineSourceType;
-  // For github-artifacts
-  artifactName?: string;
-  workflowRunId?: string;
-  // For s3
-  bucket?: string;
-  key?: string;
-  region?: string;
-  // For vizstro-cloud
-  projectId?: string;
-  apiKey?: string;
+  type: 'storybook';
+  port: number;
+  indexPath: string;
 }
 
 interface VizstroConfig {
   baselineDir: string;
-  baselineSource: BaselineSource;
+  baselineSource: {
+    type: 'local';
+  };
   testSources: TestSources;
-  parallelization: ParallelizationConfig;
+  parallelization: {
+    workers: number;
+  };
   bistroMode: boolean;
-  tier: VizstroTier;
-  dependencyGraph: DependencyGraphConfig;
 }
 
 interface StoryData {
@@ -56,23 +28,14 @@ interface StoryData {
   importPath?: string;
 }
 
-interface DiffEntry {
-  label: string;
-  type: 'new' | 'changed' | 'removed';
-  expected?: string;
-  actual?: string;
-  diff?: string;
+interface DiffResult {
+  storyId: string;
+  storyName?: string;
+  passed: boolean;
+  error?: string;
+  expectedPath?: string;
+  actualPath?: string;
+  diffPath?: string;
 }
 
-export type {
-  BaselineSource,
-  BaselineSourceType,
-  DependencyGraphConfig,
-  DiffEntry,
-  ParallelizationConfig,
-  StoryData,
-  TestSourceType,
-  TestSources,
-  VizstroConfig,
-  VizstroTier,
-};
+export type { DiffResult, StoryData, TestSources, VizstroConfig };

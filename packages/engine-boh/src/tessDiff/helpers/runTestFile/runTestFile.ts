@@ -4,6 +4,7 @@ import fsPromises from 'fs/promises';
 import path from 'path';
 import type { StoryData } from '@vizstro/shared/dist/types.js';
 import type { DiffResult } from '../../types/index.js';
+import { computeVisualPaths } from '../visualPaths';
 
 /**
  * Callback type for real-time test progress updates.
@@ -14,16 +15,30 @@ type ProgressCallback = (result: { passed: boolean; storyId: string; storyName?:
  * Types for Playwright JSON reporter output.
  */
 interface PlaywrightTestResult {
-  status: 'passed' | 'failed' | 'skipped';
-  attachments?: Array<{ name: string; path: string }>;
+  status: 'passed' | 'failed' | 'skipped' | 'unexpected';
+  title?: string;
+  results?: Array<{
+    attachments?: Array<{ name: string; path: string }>;
+    error?: {
+      message?: string;
+      stack?: string;
+    };
+  }>;
+  error?: {
+    message?: string;
+    stack?: string;
+  };
 }
 
 interface PlaywrightSpec {
+  title?: string;
   tests?: PlaywrightTestResult[];
 }
 
 interface PlaywrightSuite {
+  title?: string;
   specs?: PlaywrightSpec[];
+  suites?: PlaywrightSuite[]; // Nested suites
 }
 
 interface PlaywrightJsonOutput {
@@ -111,6 +126,16 @@ async function runTestFile({
     // Copy test file to project root so Playwright can find it
     // This ensures the test file is in the same directory structure as the project
     const testFileInProject = path.join(projectRoot, 'vizstro.visual.test.js');
+
+    // Verify source test file exists and is actually a file
+    if (!fs.existsSync(testFile)) {
+      throw new Error(`Test file not found: ${testFile}`);
+    }
+    const testFileStats = fs.statSync(testFile);
+    if (!testFileStats.isFile()) {
+      throw new Error(`Test file path is a directory, not a file: ${testFile}`);
+    }
+
     // Only copy if file doesn't exist or source is newer (small optimization)
     const needsCopy =
       !fs.existsSync(testFileInProject) ||
@@ -122,10 +147,74 @@ async function runTestFile({
     // Create minimal config file (needed for snapshotDir)
     // Use JavaScript instead of TypeScript to avoid compilation delay
     const configFile = path.join(projectRoot, 'playwright.config.vizstro.js');
+
+    // Canonical paths from centralized config
+    const {
+      baselineDir: absoluteBaselineDir,
+      snapshotPathTemplate,
+      snapshotsDir,
+      testResultsDir,
+    } = computeVisualPaths(projectRoot);
+    // Vizstro dir
+    const vizstroDir = path.join(projectRoot, 'vizstro');
+    fs.mkdirSync(vizstroDir, { recursive: true });
+    // Ensure testResultsDir exists
+    fs.mkdirSync(testResultsDir, { recursive: true });
+
+    // Playwright automatically appends /{testFileName}-snapshots/ to snapshotDir
+    // So if snapshotDir = baselineDir, Playwright looks in baselineDir/vizstro.visual.test.js-snapshots/
+    // During sync, we now save to baselineDir/vizstro.visual.test.js-snapshots/${story.id}.png
+    // So snapshotDir should be baselineDir
+    if (!update && !fs.existsSync(snapshotsDir)) {
+      throw new Error(
+        `Snapshots directory not found: ${snapshotsDir}\n` +
+          `Run 'viz sync' first to create baselines.`,
+      );
+    }
+
+    // Check that snapshots exist
+    if (!update) {
+      const snapshotFiles = fs.existsSync(snapshotsDir)
+        ? fs.readdirSync(snapshotsDir).filter(f => f.endsWith('.png'))
+        : [];
+      if (snapshotFiles.length === 0) {
+        throw new Error(
+          `No snapshot files found in: ${snapshotsDir}\n` +
+            `Run 'viz sync' first to create baselines.`,
+        );
+      }
+    }
+
+    // Ensure the directory exists (create if needed, especially in update mode)
+    if (!fs.existsSync(absoluteBaselineDir)) {
+      fs.mkdirSync(absoluteBaselineDir, { recursive: true });
+    }
+
+    if (process.env.DEBUG_VIZSTRO) {
+      const snapshotCount = fs.existsSync(snapshotsDir)
+        ? fs.readdirSync(snapshotsDir).filter(f => f.endsWith('.png')).length
+        : 0;
+      console.log(
+        `[DEBUG] Snapshot configuration:\n` +
+          `  baselineDir: ${absoluteBaselineDir}\n` +
+          `  snapshotDir (Playwright): ${snapshotsDir}\n` +
+          `  Expected snapshot path: ${path.join(snapshotsDir, 'pages-home--default-darwin.png')}\n` +
+          `  Snapshot files found: ${snapshotCount}`,
+      );
+    }
+
+    // Playwright's snapshotPathTemplate uses these variables:
+    // - {snapshotDir}: the snapshot directory (should be the actual snapshots dir, not parent)
+    // - {arg}: the snapshot name argument (story.id in our case)
+    // - {platform}: platform suffix (darwin, linux, win32)
+    // - {ext}: file extension (.png)
+    // Match the reference project: set snapshotDir to the actual snapshots directory
     const configContent = `module.exports = {
   testDir: ${JSON.stringify(projectRoot)},
   testMatch: 'vizstro.visual.test.js',
-  snapshotDir: ${JSON.stringify(baselineDir)},
+  snapshotDir: ${JSON.stringify(snapshotsDir)},
+  snapshotPathTemplate: '${snapshotPathTemplate}',
+  outputDir: ${JSON.stringify(testResultsDir)},
   workers: ${workers},
 };
 `;
@@ -139,7 +228,8 @@ async function runTestFile({
 
     // Run Playwright test with JSON reporter
     const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-    const resultsFile = path.join(projectRoot, 'playwright-results.json');
+    // JSON reporter outputs to a file in the outputDir (set in config)
+    const resultsFile = path.join(testResultsDir, 'results.json');
 
     // Use both list and json reporters: list for real-time progress, json for final results
     // Note: We can't use --quiet as it suppresses list reporter output
@@ -153,7 +243,6 @@ async function runTestFile({
         configFile,
         '--reporter=list',
         '--reporter=json',
-        `--output=${resultsFile}`,
         `--workers=${workers}`,
       ],
       {
@@ -270,47 +359,52 @@ async function runTestFile({
 
     proc.on('close', async code => {
       try {
-        // Only show Playwright output if there are actual errors
-        if (stderr && stderr.trim()) {
-          console.error('\n⚠️  Playwright Error Output:');
-          console.error(stderr);
-        }
-
-        // Only show stdout if there are actual test failures or errors
-        // The JSON reporter outputs JSON to stdout, but we only want to show it on errors
-        // In update mode, exit code 0 is expected (all tests pass)
-        // In diff mode, non-zero exit code means tests failed
-        if (stdout && stdout.trim()) {
-          // Only show output if exit code is non-zero (tests failed)
-          if (code !== 0) {
-            // Try to parse JSON to check for actual errors
-            try {
-              const output = stdout.trim();
-              const jsonOutput = JSON.parse(output) as PlaywrightJsonOutput;
-
-              // Check if there are actual errors in the JSON output
-              const hasErrors = jsonOutput.errors && jsonOutput.errors.length > 0;
-              const hasFailedTests = jsonOutput.suites?.some((suite: PlaywrightSuite) =>
-                suite.specs?.some((spec: PlaywrightSpec) =>
-                  spec.tests?.some((test: PlaywrightTestResult) => test.status === 'failed'),
-                ),
-              );
-
-              if (hasErrors || hasFailedTests) {
-                console.error('\n⚠️  Playwright Output:');
-                // Limit output to avoid overwhelming the console
-                const truncated = output.length > 2000 ? output.substring(0, 2000) + '...' : output;
-                console.error(truncated);
-              }
-            } catch {
-              // If JSON parsing fails, it might be an error message, so show it
-              console.error('\n⚠️  Playwright Output:');
-              const output = stdout.trim();
-              const truncated = output.length > 2000 ? output.substring(0, 2000) + '...' : output;
+        // Always show Playwright error output when tests fail - critical for debugging
+        if (code !== 0) {
+          if (stderr && stderr.trim()) {
+            console.error('\n⚠️  Playwright Error Output:');
+            console.error(stderr);
+          }
+          // Also check if stdout contains non-JSON error messages
+          if (stdout && stdout.trim()) {
+            const stdoutStr = stdout.toString();
+            // If stdout doesn't start with JSON, it might be error output
+            if (!stdoutStr.trim().startsWith('{')) {
+              console.error('\n⚠️  Playwright Output (non-JSON):');
+              const truncated =
+                stdoutStr.length > 2000 ? stdoutStr.substring(0, 2000) + '...' : stdoutStr;
               console.error(truncated);
             }
           }
-          // If code === 0, don't show output (tests passed successfully)
+        }
+
+        // JSON reporter outputs to stdout - extract and save to file
+        // Simple approach: find first { and last } in stdout
+        if (stdout && stdout.trim()) {
+          const stdoutStr = stdout.toString();
+          const jsonStart = stdoutStr.indexOf('{');
+          const jsonEnd = stdoutStr.lastIndexOf('}');
+
+          if (jsonStart !== -1 && jsonEnd !== -1 && jsonEnd > jsonStart) {
+            const jsonStr = stdoutStr.substring(jsonStart, jsonEnd + 1);
+            try {
+              JSON.parse(jsonStr); // Validate it's valid JSON
+              fs.writeFileSync(resultsFile, jsonStr, 'utf8');
+            } catch (error) {
+              if (process.env.DEBUG_VIZSTRO) {
+                console.error(
+                  `[DEBUG] Failed to parse JSON: ${error instanceof Error ? error.message : String(error)}`,
+                );
+              }
+            }
+          }
+        }
+
+        // Show Playwright error output if test failed
+        if (code !== 0 && stderr && stderr.trim()) {
+          console.error('\n⚠️  Playwright Error Output:');
+          const truncated = stderr.length > 2000 ? stderr.substring(0, 2000) + '...' : stderr;
+          console.error(truncated);
         }
 
         // If Playwright failed to run, log the error
@@ -393,9 +487,16 @@ async function parseTestResults({
   const testResultsDir = path.join(projectRoot, 'test-results');
 
   if (update) {
-    // In update mode, just check if snapshots were saved
+    // In update mode, check if snapshots were saved to the correct location
+    // Snapshots are saved to baselineDir/vizstro.visual.test.js-snapshots/${story.id}-${platform}.png
+    const testFileName = 'vizstro.visual.test.js';
+    const snapshotsDir = path.join(baselineDir, `${testFileName}-snapshots`);
+    // Get platform name (darwin, linux, win32) - must match what's used in visual.test.ts
+    const platform =
+      process.platform === 'darwin' ? 'darwin' : process.platform === 'win32' ? 'win32' : 'linux';
+
     for (const story of stories) {
-      const snapshotPath = path.join(baselineDir, `${story.id}.png`);
+      const snapshotPath = path.join(snapshotsDir, `${story.id}-${platform}.png`);
       const passed = fs.existsSync(snapshotPath);
       if (!passed) {
         // Log which snapshots are missing for debugging
@@ -425,37 +526,105 @@ async function parseTestResults({
     return results;
   }
 
+  // Verify resultsFile is actually a file, not a directory
+  if (!fs.existsSync(resultsFile)) {
+    throw new Error(`Results file not found: ${resultsFile}`);
+  }
+  const stats = fs.statSync(resultsFile);
+  if (!stats.isFile()) {
+    throw new Error(`Results path is a directory, not a file: ${resultsFile}`);
+  }
+
   const resultsData = JSON.parse(fs.readFileSync(resultsFile, 'utf8')) as PlaywrightJsonOutput;
   const testResults = new Map<
     string,
-    { passed: boolean; attachments?: Array<{ path: string; name: string }> }
+    { passed: boolean; attachments?: Array<{ path: string; name: string }>; error?: string }
   >();
 
+  if (process.env.DEBUG_VIZSTRO) {
+    console.log(`[DEBUG] Parsing JSON results from ${resultsFile}`);
+    console.log(`[DEBUG] Found ${resultsData.suites?.length || 0} top-level suites`);
+    console.log(
+      `[DEBUG] Sample story IDs: ${stories
+        .slice(0, 3)
+        .map(s => `${s.id} (title: "${s.title}", name: "${s.name}")`)
+        .join(', ')}`,
+    );
+  }
+
   // Map test results by story ID
-  for (const suite of resultsData.suites || []) {
-    const firstSpec = suite.specs?.[0];
-    if (!firstSpec?.tests) {
-      continue;
-    }
+  // Playwright JSON structure: suites -> suites (nested) -> specs -> tests
+  function walkSuites(suites: PlaywrightSuite[]): void {
+    for (const suite of suites) {
+      if (process.env.DEBUG_VIZSTRO) {
+        console.log(
+          `[DEBUG] Walking suite: ${suite.title || 'unnamed'}, specs: ${suite.specs?.length || 0}, nested suites: ${suite.suites?.length || 0}`,
+        );
+      }
 
-    for (const test of firstSpec.tests) {
-      const testTitle = test.title || '';
-      // Extract story ID from test title (format: "Title - Name" or just "Name")
-      const storyMatch = stories.find(
-        s =>
-          testTitle.includes(s.id) ||
-          testTitle === `${s.title || s.id} - ${s.name || s.id}` ||
-          testTitle === s.name ||
-          testTitle === s.id,
-      );
+      // Handle nested suites
+      if (suite.suites && suite.suites.length > 0) {
+        walkSuites(suite.suites);
+      }
 
-      if (storyMatch) {
-        testResults.set(storyMatch.id, {
-          attachments: test.results?.[0]?.attachments || [],
-          passed: test.status === 'passed',
-        });
+      // Handle specs in this suite
+      for (const spec of suite.specs || []) {
+        const specTitle = spec.title || '';
+
+        if (process.env.DEBUG_VIZSTRO) {
+          console.log(`[DEBUG] Walking spec: ${specTitle}, tests: ${spec.tests?.length || 0}`);
+        }
+
+        // Each spec can have multiple tests, but we match by spec title
+        // The spec title is the test name (e.g., "Pages/Home - Default")
+        for (const test of spec.tests || []) {
+          if (process.env.DEBUG_VIZSTRO) {
+            console.log(
+              `[DEBUG] Parsing test result: specTitle="${specTitle}", testTitle="${test.title || ''}", status=${test.status}`,
+            );
+          }
+
+          // Match spec title to story - simple exact match
+          // Test titles are always: `${story.title} - ${story.name}`
+          const storyMatch = stories.find(s => specTitle === `${s.title} - ${s.name}`);
+
+          if (storyMatch) {
+            // Extract error message if test failed
+            const error = test.error || test.results?.[0]?.error;
+            const errorMessage =
+              error?.message ||
+              (test.status === 'unexpected' ? 'Test threw an unexpected error' : undefined);
+
+            if (process.env.DEBUG_VIZSTRO && errorMessage) {
+              console.log(`[DEBUG] Test error for "${specTitle}": ${errorMessage}`);
+              if (error?.stack) {
+                console.log(`[DEBUG] Error stack: ${error.stack.substring(0, 500)}...`);
+              }
+            }
+
+            testResults.set(storyMatch.id, {
+              attachments: test.results?.[0]?.attachments || [],
+              error: errorMessage,
+              passed: test.status === 'passed',
+            });
+
+            if (process.env.DEBUG_VIZSTRO) {
+              console.log(
+                `[DEBUG] ✓ Matched spec "${specTitle}" to story "${storyMatch.id}" (status: ${test.status})`,
+              );
+            }
+          } else if (process.env.DEBUG_VIZSTRO) {
+            console.log(`[DEBUG] ✗ Could not match spec title "${specTitle}" to any story`);
+          }
+        }
       }
     }
+  }
+
+  walkSuites(resultsData.suites || []);
+
+  if (process.env.DEBUG_VIZSTRO) {
+    console.log(`[DEBUG] Parsed ${testResults.size} test results from JSON`);
   }
 
   // Build results array
@@ -512,6 +681,7 @@ async function parseTestResults({
       results.push({
         actualPath,
         diffPath,
+        error: testResult.error,
         expectedPath,
         passed: false,
         storyId: story.id,

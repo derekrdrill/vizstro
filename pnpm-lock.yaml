@@ -142,9 +142,6 @@ importers:
 
   packages/shared:
     dependencies:
-      ora:
-        specifier: ^8.1.1
-        version: 8.2.0
       simple-git:
         specifier: ^3.25.0
         version: 3.30.0

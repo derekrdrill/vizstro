@@ -2,10 +2,6 @@ import { getBistroMode } from '@vizstro/core/dist/chefVizConfig.js';
 import chefVizInit from '@vizstro/core/dist/chefVizInit.js';
 import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 
-/**
- * Initialize Vizstro in the project.
- * Chef Viz opens the kitchen and lays out all ingredients.
- */
 async function init(): Promise<void> {
   try {
     const bistroMode = getBistroMode({});
@@ -25,18 +21,6 @@ async function init(): Promise<void> {
         bistroMode,
         character: 'chef',
         message: 'Vizstro initialized successfully',
-      }),
-    );
-    console.log(
-      bistroFormatter.middle({
-        bistroMode,
-        message: 'Config file created at vizstro.config.json',
-      }),
-    );
-    console.log(
-      bistroFormatter.middle({
-        bistroMode,
-        message: 'Default baselines folder created',
       }),
     );
   } catch (error) {

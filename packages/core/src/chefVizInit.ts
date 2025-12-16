@@ -8,12 +8,6 @@ const DEFAULT_CONFIG: VizstroConfig = {
     type: 'local',
   },
   bistroMode: true,
-  dependencyGraph: {
-    enabled: true,
-    gitRef: 'main',
-  },
-  // Worker count is not a tier differentiator - optimal is usually 2-4 workers
-  // Visual tests are I/O bound (screenshots, network), so more workers don't always help
   parallelization: {
     workers: 3,
   },
@@ -22,12 +16,11 @@ const DEFAULT_CONFIG: VizstroConfig = {
     port: 6006,
     type: 'storybook',
   },
-  tier: 'free',
 };
 
 /**
- * Initializes Vizstro in the project and sets up configuration files.
- * Chef Viz opens the kitchen and lays out all ingredients for the bistro.
+ * Initializes Vizstro in the project.
+ * Creates baseline directory structure and config file.
  */
 async function chefVizInit({
   projectRoot = process.cwd(),
@@ -36,29 +29,28 @@ async function chefVizInit({
 }): Promise<void> {
   const configPath = path.join(projectRoot, 'vizstro.config.json');
   const baselineDir = path.join(projectRoot, DEFAULT_CONFIG.baselineDir);
+  const snapshotsDir = path.join(baselineDir, 'vizstro.visual.test.js-snapshots');
+  const testResultsDir = path.join(projectRoot, 'vizstro', 'test-results');
 
   // Check if config already exists
   if (fs.existsSync(configPath)) {
     throw new Error('Vizstro is already initialized. Config file exists at vizstro.config.json');
   }
 
-  // Create baseline directory
-  if (!fs.existsSync(baselineDir)) {
-    fs.mkdirSync(baselineDir, { recursive: true });
-  }
+  // Create baseline directory structure
+  fs.mkdirSync(snapshotsDir, { recursive: true });
+  fs.mkdirSync(testResultsDir, { recursive: true });
 
   // Write default config
   fs.writeFileSync(configPath, JSON.stringify(DEFAULT_CONFIG, null, 2) + '\n', 'utf8');
 
-  // Update .gitignore to exclude entire vizstro directory
+  // Update .gitignore
   const gitignorePath = path.join(projectRoot, '.gitignore');
   const gitignoreEntry = '\n# Vizstro\nvizstro/\n';
 
   if (fs.existsSync(gitignorePath)) {
     const gitignoreContent = fs.readFileSync(gitignorePath, 'utf8');
-    const needsVizstroEntry = !gitignoreContent.includes('vizstro/');
-
-    if (needsVizstroEntry) {
+    if (!gitignoreContent.includes('vizstro/')) {
       fs.appendFileSync(gitignorePath, gitignoreEntry, 'utf8');
     }
   } else {
