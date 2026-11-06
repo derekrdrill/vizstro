@@ -60,10 +60,9 @@ test.describe('Visual Regression Tests', () => {
       const url = getStorybookIframeUrl({ port, storyId: story.id });
       await page.goto(url, { waitUntil: 'domcontentloaded' });
 
-      // Wait for root element
-      const snapshotRoot = page.locator('#root');
-      const snapshotRootCount = await snapshotRoot.count();
-      const snapshotTarget = snapshotRootCount > 0 ? snapshotRoot.first() : page.locator('body');
+      // Keep body as the capture target so screenshots match existing baselines.
+      // (#storybook-root crops differently and will fail every story until re-baselined.)
+      const snapshotTarget = page.locator('body');
       await snapshotTarget.waitFor({ state: 'visible', timeout: 10000 });
 
       // Wait for network idle
@@ -111,7 +110,12 @@ test.describe('Visual Regression Tests', () => {
       // Use toHaveScreenshot directly on the locator (Playwright's recommended approach)
       // This will save to {snapshotDir}/{story.id}-{platform}.png in update mode
       await expect(snapshotTarget).toHaveScreenshot(`${story.id}.png`, {
-        maxDiffPixelRatio: 0.01,
+        // Prefer a small absolute pixel budget over a % of the full canvas.
+        // ~1% of 1280x720 hides real component changes; 0 with no pixel
+        // allowance flags subpixel/AA noise (~20-70px) as failures.
+        // threshold is perceptual color distance (0 strict → 1 lax). 0.1 was
+        // treating bg-blue-100 vs bg-white as identical.
+        maxDiffPixels: 100,
         threshold: 0.01,
       });
     });

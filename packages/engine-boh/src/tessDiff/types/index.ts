@@ -18,11 +18,14 @@ type TessDiffOptions = {
 type DiffResult = {
   actualPath?: string;
   diffPath?: string;
+  diffRatio?: number;
   error?: string;
   expectedPath?: string;
   passed: boolean;
+  pixelsChanged?: number;
   storyId: string;
   storyName?: string;
+  storyTitle?: string;
 };
 
 /**
@@ -54,4 +57,55 @@ type SnapshotData = {
   storyId: string;
 };
 
-export type { ComparisonResult, DiffResult, SnapshotData, StoryTolerance, TessDiffOptions };
+type StoryMeta = {
+  id: string;
+  name?: string;
+  title?: string;
+};
+
+type PlaywrightArtifacts = {
+  configFile: string;
+  resultsFile: string;
+  testFilePath: string;
+};
+
+type PlaywrightJSONResult = {
+  error?: { message?: string };
+  status?: string;
+};
+
+type PlaywrightJSONTest = {
+  error?: { message?: string };
+  results?: PlaywrightJSONResult[];
+  status?: string;
+};
+
+type PlaywrightJSONSpec = {
+  ok?: boolean;
+  tests?: PlaywrightJSONTest[];
+  title?: string;
+};
+
+type PlaywrightJSONSuite = {
+  specs?: PlaywrightJSONSpec[];
+  suites?: PlaywrightJSONSuite[];
+};
+
+type PlaywrightJSONReport = {
+  suites?: PlaywrightJSONSuite[];
+};
+
+export type {
+  ComparisonResult,
+  DiffResult,
+  PlaywrightArtifacts,
+  PlaywrightJSONReport,
+  PlaywrightJSONResult,
+  PlaywrightJSONSpec,
+  PlaywrightJSONSuite,
+  PlaywrightJSONTest,
+  SnapshotData,
+  StoryMeta,
+  StoryTolerance,
+  TessDiffOptions,
+};

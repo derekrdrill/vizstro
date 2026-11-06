@@ -45,6 +45,9 @@ importers:
       '@vizstro/engine-boh':
         specifier: workspace:*
         version: link:../engine-boh
+      '@vizstro/engine-foh':
+        specifier: workspace:*
+        version: link:../engine-foh
       '@vizstro/shared':
         specifier: workspace:*
         version: link:../shared

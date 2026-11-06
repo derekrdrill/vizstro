@@ -31,11 +31,14 @@ interface StoryData {
 interface DiffResult {
   storyId: string;
   storyName?: string;
+  storyTitle?: string;
   passed: boolean;
   error?: string;
   expectedPath?: string;
   actualPath?: string;
   diffPath?: string;
+  pixelsChanged?: number;
+  diffRatio?: number;
 }
 
 export type { DiffResult, StoryData, TestSources, VizstroConfig };

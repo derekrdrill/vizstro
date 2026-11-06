@@ -3,6 +3,7 @@
 import { Command } from 'commander';
 import diff from './scripts/diff/diff.js';
 import init from './scripts/init/init.js';
+import report from './scripts/report/report.js';
 import sync from './scripts/sync/sync.js';
 
 const program = new Command();
@@ -21,5 +22,7 @@ program
   .description('Run visual regression diff')
   .option('--update', 'Update snapshots instead of comparing')
   .action(diff);
+
+program.command('report').description('Open the Diffany visual report').action(report);
 
 program.parse();

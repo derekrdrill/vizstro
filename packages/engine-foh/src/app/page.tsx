@@ -1,6 +1,6 @@
 'use client';
 
-import { DiffanyReportCard, DiffanyReportSummaryItem } from '../components';
+import { DiffanyReportCard, DiffanyReportHeader, DiffanyReportStatCard } from '../components';
 import useDiffanyReportController from '../hooks/useDiffanyReportController';
 
 /**
@@ -8,62 +8,67 @@ import useDiffanyReportController from '../hooks/useDiffanyReportController';
  * Presents visual regression test findings in an elegant, interactive format.
  */
 export default function ReportPage() {
-  const { diffs, error, loading } = useDiffanyReportController();
+  const { diffs, error, loading, meta } = useDiffanyReportController();
 
   const hasDiffs = diffs.length > 0;
-  const newCount = diffs.filter(diff => diff.type === 'new').length;
-  const changedCount = diffs.filter(diff => diff.type === 'changed').length;
-  const removedCount = diffs.filter(diff => diff.type === 'removed').length;
-  const subtitle = loading || !hasDiffs ? '' : 'Visual changes detected';
+  const newCount = meta?.added ?? diffs.filter(diff => diff.type === 'new').length;
+  const changedCount = meta?.changed ?? diffs.filter(diff => diff.type === 'changed').length;
+  const removedCount = meta?.removed ?? diffs.filter(diff => diff.type === 'removed').length;
+  const totalCount = meta?.total ?? diffs.length;
 
   const isLoading = loading;
   const hasError = !loading && !!error;
   const isEmpty = !loading && !error && !hasDiffs;
   const shouldShowDiffs = !loading && !error && hasDiffs;
-  const hasNew = newCount > 0;
-  const hasChanged = changedCount > 0;
-  const hasRemoved = removedCount > 0;
-  const shouldShowSummary = !loading && hasDiffs;
-  const hasAnySummary = hasNew || hasChanged || hasRemoved;
+  const shouldShowStats = !loading && !error;
 
   return (
     <div className='app'>
-      <h1 className='page-title'>Diffany the Expo&apos;s Report</h1>
-      <h3 className='page-subtitle'>{subtitle}</h3>
-      {shouldShowSummary && hasAnySummary && (
-        <div className='summary-list'>
-          {hasNew && (
-            <DiffanyReportSummaryItem
-              count={newCount}
-              dotClassName='summary-dot-add'
-              itemClassName='summary-add'
-              label='Added'
+      <DiffanyReportHeader hasFailures={hasDiffs} meta={meta} />
+
+      <main className='report-main'>
+        {shouldShowStats && (
+          <div className='stat-grid'>
+            <DiffanyReportStatCard
+              accentClassName='stat-card-total'
+              count={totalCount}
+              label='Stories'
             />
-          )}
-          {hasChanged && (
-            <DiffanyReportSummaryItem
+            <DiffanyReportStatCard
+              accentClassName='stat-card-changed'
               count={changedCount}
-              dotClassName='summary-dot-update'
-              itemClassName='summary-update'
               label='Updated'
             />
-          )}
-          {hasRemoved && (
-            <DiffanyReportSummaryItem
+            <DiffanyReportStatCard
+              accentClassName='stat-card-added'
+              count={newCount}
+              label='Added'
+            />
+            <DiffanyReportStatCard
+              accentClassName='stat-card-removed'
               count={removedCount}
-              dotClassName='summary-dot-remove'
-              itemClassName='summary-remove'
               label='Removed'
             />
+          </div>
+        )}
+
+        <div className='gallery'>
+          {isLoading && <p className='centered muted'>Loading diffs…</p>}
+          {hasError && <p className='centered error'>Error: {error}</p>}
+          {isEmpty && (
+            <div className='empty-state'>
+              <span aria-hidden='true' className='empty-state-icon'>
+                ✓
+              </span>
+              <h2 className='empty-state-title'>All clear</h2>
+              <p className='empty-state-subtitle muted'>
+                No visual differences detected in this run.
+              </p>
+            </div>
           )}
+          {shouldShowDiffs && diffs.map(diff => <DiffanyReportCard diff={diff} key={diff.label} />)}
         </div>
-      )}
-      <div className='gallery'>
-        {isLoading && <p className='centered'>Loading diffs…</p>}
-        {hasError && <p className='centered error'>Error: {error}</p>}
-        {isEmpty && <p className='centered'>No diffs found.</p>}
-        {shouldShowDiffs && diffs.map(diff => <DiffanyReportCard diff={diff} key={diff.label} />)}
-      </div>
+      </main>
     </div>
   );
 }

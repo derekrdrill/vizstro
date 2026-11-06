@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { DiffEntry } from '../types';
+import type { DiffEntry, ReportMeta } from '../types';
 
 const DIFFS_PATH = '/diffs.json';
+const META_PATH = '/report-meta.json';
 
 export default function useDiffanyReportController() {
   const [diffs, setDiffs] = useState<DiffEntry[]>([]);
+  const [meta, setMeta] = useState<ReportMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,6 +32,16 @@ export default function useDiffanyReportController() {
 
         const data = await res.json();
         setDiffs(sortDiffs(data));
+
+        // Metadata is best-effort; the report still renders without it.
+        try {
+          const metaRes = await fetch(META_PATH);
+          if (metaRes.ok) {
+            setMeta((await metaRes.json()) as ReportMeta);
+          }
+        } catch {
+          // Ignore missing metadata.
+        }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Failed to load diffs';
         setError(errorMessage);
@@ -41,5 +53,5 @@ export default function useDiffanyReportController() {
     getDiffMetadata();
   }, []);
 
-  return { diffs, error, loading };
+  return { diffs, error, loading, meta };
 }

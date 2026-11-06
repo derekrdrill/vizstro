@@ -15,6 +15,7 @@
   "dependencies": {
     "@vizstro/core": "workspace:*",
     "@vizstro/engine-boh": "workspace:*",
+    "@vizstro/engine-foh": "workspace:*",
     "@vizstro/shared": "workspace:*",
     "commander": "^12.1.0"
   },

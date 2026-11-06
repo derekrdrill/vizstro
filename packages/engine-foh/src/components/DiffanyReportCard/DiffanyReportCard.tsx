@@ -21,10 +21,6 @@ const TABS = [
   { key: TAB.SLIDER, label: 'Slider' },
 ] as const;
 
-const SINGLE_IMAGE_WIDTH = 760;
-const SINGLE_IMAGE_MAX_WIDTH = '92vw';
-const SIDE_IMAGE_WIDTH = 400;
-
 type DiffanyReportCardProps = {
   diff: DiffEntry;
 };
@@ -45,6 +41,10 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
   const availableTabs = hasSingleTabOnly ? [TABS[0]] : TABS;
 
   const effectiveActiveTab = hasSingleTabOnly ? TAB.SIDE_BY_SIDE : activeTab;
+  const activeIndex = Math.max(
+    0,
+    availableTabs.findIndex(tab => tab.key === effectiveActiveTab),
+  );
 
   const isSideBySide = effectiveActiveTab === TAB.SIDE_BY_SIDE;
   const isDiff = effectiveActiveTab === TAB.DIFF;
@@ -53,9 +53,6 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
   const isSlider = effectiveActiveTab === TAB.SLIDER;
   const shouldShowSingleImage = isSideBySide && hasSingleTabOnly;
   const shouldShowSideBySide = isSideBySide && !hasSingleTabOnly;
-
-  const isCentered = isDiff || isExpected || isActual;
-  const contentClassName = ['tab-content', isCentered ? 'centered' : ''].filter(Boolean).join(' ');
 
   const hasExpectedImage = Boolean(diff.expected);
 
@@ -68,10 +65,18 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
         </div>
       </div>
       {!hasSingleTabOnly && (
-        <div className='tab-btn-bar'>
+        <div
+          className='segmented'
+          style={{ '--segment-count': availableTabs.length } as React.CSSProperties}
+        >
+          <span
+            aria-hidden='true'
+            className='segmented-indicator'
+            style={{ transform: `translateX(${activeIndex * 100}%)` }}
+          />
           {availableTabs.map(tab => (
             <button
-              className={`tab-btn ${effectiveActiveTab === tab.key ? 'tab-btn-active' : ''}`}
+              className={`segmented-btn ${effectiveActiveTab === tab.key ? 'segmented-btn-active' : ''}`}
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
               type='button'
@@ -81,73 +86,54 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
           ))}
         </div>
       )}
-      <div className={contentClassName}>
-        {shouldShowSingleImage && (
-          <div className='single-image-block'>
-            <div className='side-label'>{isRemoved ? 'Baseline (removed)' : 'Actual'}</div>
-            <DiffanyReportImage
-              alt={isRemoved ? 'Baseline (removed)' : 'Actual'}
-              maxWidth={SINGLE_IMAGE_MAX_WIDTH}
-              src={`/${isRemoved ? diff.expected : diff.actual}`}
-              width={SINGLE_IMAGE_WIDTH}
-            />
-          </div>
-        )}
-        {shouldShowSideBySide && (
-          <div className='side-by-side'>
-            <div className='side-cell'>
-              <div className='side-label'>Expected</div>
-              {hasExpectedImage && (
-                <DiffanyReportImage
-                  alt='Expected'
-                  maxWidth='48vw'
-                  src={`/${diff.expected}`}
-                  width={SIDE_IMAGE_WIDTH}
-                />
+      <div className='tab-content'>
+        <div className='diff-stage'>
+          {shouldShowSingleImage && (
+            <div className='single-image-block'>
+              <div className='side-label'>{isRemoved ? 'Baseline (removed)' : 'Actual'}</div>
+              <DiffanyReportImage
+                alt={isRemoved ? 'Baseline (removed)' : 'Actual'}
+                src={`/${isRemoved ? diff.expected : diff.actual}`}
+              />
+            </div>
+          )}
+          {shouldShowSideBySide && (
+            <div className='side-by-side'>
+              <div className='side-cell'>
+                <div className='side-label'>Expected</div>
+                {hasExpectedImage && (
+                  <DiffanyReportImage alt='Expected' src={`/${diff.expected}`} />
+                )}
+              </div>
+              <div className='side-cell'>
+                <div className='side-label'>Actual</div>
+                <DiffanyReportImage alt='Actual' src={`/${diff.actual}`} />
+              </div>
+            </div>
+          )}
+          {!hasSingleTabOnly && (
+            <>
+              {isDiff && diff.diff && (
+                <div className='diff-stage-inner'>
+                  <DiffanyReportImage alt='Diff' src={`/${diff.diff}`} />
+                </div>
               )}
-            </div>
-            <div className='side-cell'>
-              <div className='side-label'>Actual</div>
-              <DiffanyReportImage
-                alt='Actual'
-                maxWidth='48vw'
-                src={`/${diff.actual}`}
-                width={SIDE_IMAGE_WIDTH}
-              />
-            </div>
-          </div>
-        )}
-        {!hasSingleTabOnly && (
-          <>
-            {isDiff && diff.diff && (
-              <DiffanyReportImage
-                alt='Diff'
-                maxWidth={SINGLE_IMAGE_MAX_WIDTH}
-                src={`/${diff.diff}`}
-                width={SINGLE_IMAGE_WIDTH}
-              />
-            )}
-            {isExpected && diff.expected && (
-              <DiffanyReportImage
-                alt='Expected'
-                maxWidth={SINGLE_IMAGE_MAX_WIDTH}
-                src={`/${diff.expected}`}
-                width={SINGLE_IMAGE_WIDTH}
-              />
-            )}
-            {isActual && diff.actual && (
-              <DiffanyReportImage
-                alt='Actual'
-                maxWidth={SINGLE_IMAGE_MAX_WIDTH}
-                src={`/${diff.actual}`}
-                width={SINGLE_IMAGE_WIDTH}
-              />
-            )}
-            {isSlider && diff.actual && diff.expected && (
-              <DiffanyReportSlider actual={`/${diff.actual}`} expected={`/${diff.expected}`} />
-            )}
-          </>
-        )}
+              {isExpected && diff.expected && (
+                <div className='diff-stage-inner'>
+                  <DiffanyReportImage alt='Expected' src={`/${diff.expected}`} />
+                </div>
+              )}
+              {isActual && diff.actual && (
+                <div className='diff-stage-inner'>
+                  <DiffanyReportImage alt='Actual' src={`/${diff.actual}`} />
+                </div>
+              )}
+              {isSlider && diff.actual && diff.expected && (
+                <DiffanyReportSlider actual={`/${diff.actual}`} expected={`/${diff.expected}`} />
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

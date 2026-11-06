@@ -1,10 +1,13 @@
 import { getBistroMode } from '@vizstro/core/dist/chefVizConfig.js';
+import writeDiffReport from '@vizstro/engine-boh/dist/tessDiff/helpers/writeDiffReport/writeDiffReport.js';
 import tessDiff from '@vizstro/engine-boh/dist/tessDiff/index.js';
 import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
+import copyReportApp from '../report/copyReportApp.js';
 
 async function diff(): Promise<void> {
   try {
-    const bistroMode = getBistroMode({});
+    const projectRoot = process.cwd();
+    const bistroMode = getBistroMode({ projectRoot });
 
     console.log(
       bistroFormatter.start({
@@ -14,14 +17,12 @@ async function diff(): Promise<void> {
       }),
     );
 
-    const results = await tessDiff({});
+    const results = await tessDiff({ projectRoot });
+    writeDiffReport({ projectRoot, results });
+    copyReportApp({ projectRoot });
 
     const passedCount = results.filter(r => r.passed).length;
     const failedCount = results.length - passedCount;
-
-    if (passedCount === results.length && results.length > 0) {
-      console.log('✅ No visual diffs detected for any story.');
-    }
 
     console.log(
       bistroFormatter.end({
@@ -31,16 +32,24 @@ async function diff(): Promise<void> {
       }),
     );
 
+    if (failedCount === 0 && results.length > 0) {
+      console.log('✅ No visual diffs detected.');
+      return;
+    }
+
     if (failedCount > 0) {
-      console.log('\nFailed tests:');
+      console.log('\nFailed stories:');
       results
         .filter(r => !r.passed)
         .forEach(r => {
-          console.log(`  - ${r.storyName || r.storyId}`);
-          if (r.error) {
-            console.log(`    Error: ${r.error}`);
-          }
+          const label =
+            r.storyTitle && r.storyName
+              ? `${r.storyTitle} › ${r.storyName}`
+              : r.storyTitle || r.storyName || r.storyId;
+          const detail = r.error ? ` — ${r.error}` : '';
+          console.log(`  • ${label}${detail}`);
         });
+      console.log('\nView report: viz report');
       process.exit(1);
     }
   } catch (error) {
