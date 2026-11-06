@@ -44,18 +44,31 @@ async function chefVizInit({
   // Write default config
   fs.writeFileSync(configPath, JSON.stringify(DEFAULT_CONFIG, null, 2) + '\n', 'utf8');
 
-  // Update .gitignore
+  // Update .gitignore — ignore local Vizstro artifacts and ephemeral diff runners.
   const gitignorePath = path.join(projectRoot, '.gitignore');
-  const gitignoreEntry = '\n# Vizstro\nvizstro/\n';
+  const gitignorePatterns = ['vizstro/', 'vizstro.visual.test.js', 'playwright.config.vizstro.js'];
 
-  if (fs.existsSync(gitignorePath)) {
-    const gitignoreContent = fs.readFileSync(gitignorePath, 'utf8');
-    if (!gitignoreContent.includes('vizstro/')) {
-      fs.appendFileSync(gitignorePath, gitignoreEntry, 'utf8');
-    }
-  } else {
-    fs.writeFileSync(gitignorePath, gitignoreEntry, 'utf8');
+  ensureGitignoreEntries({ gitignorePath, patterns: gitignorePatterns });
+}
+
+function ensureGitignoreEntries({
+  gitignorePath,
+  patterns,
+}: {
+  gitignorePath: string;
+  patterns: string[];
+}): void {
+  const existing = fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath, 'utf8') : '';
+  const missing = patterns.filter(pattern => !existing.includes(pattern));
+  if (missing.length === 0) return;
+
+  const block = ['', '# Vizstro', ...missing, ''].join('\n');
+  if (existing) {
+    fs.appendFileSync(gitignorePath, block, 'utf8');
+    return;
   }
+
+  fs.writeFileSync(gitignorePath, `${block.trimStart()}`, 'utf8');
 }
 
 export default chefVizInit;

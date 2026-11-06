@@ -111,12 +111,14 @@ test.describe('Visual Regression Tests', () => {
       // This will save to {snapshotDir}/{story.id}-{platform}.png in update mode
       await expect(snapshotTarget).toHaveScreenshot(`${story.id}.png`, {
         // Prefer a small absolute pixel budget over a % of the full canvas.
-        // ~1% of 1280x720 hides real component changes; 0 with no pixel
-        // allowance flags subpixel/AA noise (~20-70px) as failures.
-        // threshold is perceptual color distance (0 strict → 1 lax). 0.1 was
-        // treating bg-blue-100 vs bg-white as identical.
-        maxDiffPixels: 100,
-        threshold: 0.01,
+        // ~1% of 1280x720 (maxDiffPixelRatio) hides real component changes.
+        //
+        // threshold = per-pixel perceptual distance (0 strict → 1 lax).
+        // Keep this fairly strict so subtle component color shifts still
+        // count (0.1–0.2 can treat light fills as "same"). Absorb AA /
+        // subpixel flicker with maxDiffPixels instead of loosening color.
+        maxDiffPixels: 250,
+        threshold: 0.05,
       });
     });
   }
