@@ -65,6 +65,7 @@ type StoryMeta = {
 
 type PlaywrightArtifacts = {
   configFile: string;
+  reporterFile: string;
   resultsFile: string;
   testFilePath: string;
 };

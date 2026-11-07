@@ -17,6 +17,7 @@ function preparePlaywrightArtifacts({
   const snapshotsDir = path.join(baselinePath, 'vizstro.visual.test.js-snapshots');
   const testResultsDir = path.join(projectRoot, 'vizstro', 'test-results');
   const configFile = path.join(projectRoot, 'playwright.config.vizstro.js');
+  const reporterFile = path.join(projectRoot, 'vizstro.reporter.cjs');
   const testFilePath = path.join(projectRoot, 'vizstro.visual.test.js');
   const resultsFile = path.join(testResultsDir, 'results.json');
 
@@ -33,6 +34,30 @@ function preparePlaywrightArtifacts({
   }
   fs.copyFileSync(testFileSource, testFilePath);
 
+  // Custom reporter: emits one sentinel line per finished test so the CLI can
+  // render its own live per-component list instead of Playwright's raw output.
+  const reporterContent = `const MARKER = '@@VIZ_TEST@@';
+class VizstroReporter {
+  onTestEnd(test, result) {
+    try {
+      process.stdout.write(
+        MARKER +
+          JSON.stringify({
+            duration: result.duration,
+            status: result.status,
+            title: test.title,
+          }) +
+          '\\n',
+      );
+    } catch (error) {
+      // Never let reporting break the test run.
+    }
+  }
+}
+module.exports = VizstroReporter;
+`;
+  fs.writeFileSync(reporterFile, reporterContent);
+
   const workerCount = Number.isFinite(workers) ? workers : 1;
   const configContent = `module.exports = {
   testDir: ${JSON.stringify(projectRoot)},
@@ -41,17 +66,16 @@ function preparePlaywrightArtifacts({
   snapshotPathTemplate: '{snapshotDir}/{arg}-{platform}{ext}',
   outputDir: ${JSON.stringify(testResultsDir)},
   workers: ${workerCount},
-  // list = live ✓/✘ progress; json = structured results for the CLI summary.
-  // Verbose failure dumps are filtered in runPlaywright.
+  // Vizstro reporter = live per-component progress; json = structured summary.
   reporter: [
-    ['list'],
+    [${JSON.stringify(reporterFile)}],
     ['json', { outputFile: ${JSON.stringify(resultsFile)} }],
   ],
 };
 `;
   fs.writeFileSync(configFile, configContent);
 
-  return { configFile, resultsFile, testFilePath };
+  return { configFile, reporterFile, resultsFile, testFilePath };
 }
 
 export default preparePlaywrightArtifacts;

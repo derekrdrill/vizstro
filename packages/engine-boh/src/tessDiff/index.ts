@@ -1,12 +1,12 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getBistroMode, readConfig } from '@vizstro/core/dist/chefVizConfig.js';
+import { readConfig } from '@vizstro/core/dist/chefVizConfig.js';
 import {
   VIZSTRO_BASELINE_DIR,
   VIZSTRO_PLAYWRIGHT_WORKERS,
 } from '@vizstro/shared/dist/constants.js';
-import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 import getStoryData from '@vizstro/shared/dist/utils/getStoryData.js';
+import { createStage } from '@vizstro/shared/dist/utils/stageRenderer.js';
 import type { DiffResult } from '@vizstro/shared/dist/types.js';
 import buildStorybook from './helpers/buildStorybook/buildStorybook.js';
 import cleanupArtifacts from './helpers/cleanupArtifacts/cleanupArtifacts.js';
@@ -32,46 +32,30 @@ async function tessDiff({
   update?: boolean;
 }): Promise<DiffResult[]> {
   const config = readConfig({ projectRoot });
-  const bistroMode = getBistroMode({ projectRoot });
   const storybookPort = port || config.storybook.port || 6006;
 
-  await buildStorybook({ bistroMode, projectRoot });
+  await buildStorybook({ projectRoot });
 
-  console.log(
-    bistroFormatter.middle({
-      bistroMode,
-      emoji: '🍲',
-      message: `Starting Storybook server on port ${storybookPort}...`,
-    }),
-  );
-
+  const serveStage = createStage({ label: `Starting Storybook on port ${storybookPort}` });
   const serverProc = startStorybookServer({ port: storybookPort, projectRoot });
 
   try {
-    await waitForStorybook({
-      port: storybookPort,
-      serverProc,
-      timeoutMs: STORYBOOK_READY_TIMEOUT_MS,
-    });
+    try {
+      await waitForStorybook({
+        port: storybookPort,
+        serverProc,
+        timeoutMs: STORYBOOK_READY_TIMEOUT_MS,
+      });
+      serveStage.succeed(`ready at http://localhost:${storybookPort}`);
+    } catch (error) {
+      serveStage.fail('server never became ready');
+      throw error;
+    }
 
-    console.log(
-      bistroFormatter.middle({
-        bistroMode,
-        emoji: '✔',
-        message: `Storybook ready at http://localhost:${storybookPort}`,
-      }),
-    );
-
+    const discoverStage = createStage({ label: 'Discovering stories' });
     const storyIndexPath = path.resolve(projectRoot, config.storybook.indexPath);
     const stories = getStoryData({ indexPath: storyIndexPath }) as StoryMeta[];
-
-    console.log(
-      bistroFormatter.middle({
-        bistroMode,
-        emoji: '📚',
-        message: `Found ${stories.length} stories to test`,
-      }),
-    );
+    discoverStage.succeed(`${stories.length} found`);
 
     const testFileSource = path.join(__dirname, 'visual.test.js');
     const artifacts = preparePlaywrightArtifacts({
@@ -84,7 +68,6 @@ async function tessDiff({
     try {
       return await runPlaywright({
         artifacts,
-        bistroMode,
         indexPath: storyIndexPath,
         projectRoot,
         resultsFile: artifacts.resultsFile,

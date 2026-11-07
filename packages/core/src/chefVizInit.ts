@@ -40,7 +40,12 @@ async function chefVizInit({
 
   // Update .gitignore — ignore local Vizstro artifacts and ephemeral diff runners.
   const gitignorePath = path.join(projectRoot, '.gitignore');
-  const gitignorePatterns = ['vizstro/', 'vizstro.visual.test.js', 'playwright.config.vizstro.js'];
+  const gitignorePatterns = [
+    'vizstro/',
+    'vizstro.visual.test.js',
+    'vizstro.reporter.cjs',
+    'playwright.config.vizstro.js',
+  ];
 
   ensureGitignoreEntries({ gitignorePath, patterns: gitignorePatterns });
 }

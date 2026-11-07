@@ -1,12 +1,29 @@
 import { spawn, type ChildProcess } from 'child_process';
 import fs from 'fs';
-import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
+import { colors, createProgressList } from '@vizstro/shared/dist/utils/stageRenderer.js';
 import type { DiffResult, PlaywrightArtifacts, StoryMeta } from '../../types/index.js';
 import parseResults from '../parseResults/parseResults.js';
 
+const REPORTER_MARKER = '@@VIZ_TEST@@';
+
+type ReporterEvent = { duration?: number; status?: string; title?: string };
+
+function buildTitleMap({ stories }: { stories: StoryMeta[] }): Map<string, StoryMeta> {
+  const titleMap = new Map<string, StoryMeta>();
+  for (const story of stories) {
+    const title = `${story.title || story.id} - ${story.name || story.id}`;
+    titleMap.set(title, story);
+  }
+  return titleMap;
+}
+
+function storyLabel({ story, title }: { story?: StoryMeta; title?: string }): string {
+  if (story?.title && story?.name) return `${story.title} › ${story.name}`;
+  return story?.title || story?.name || story?.id || title || 'unknown story';
+}
+
 async function runPlaywright({
   artifacts,
-  bistroMode,
   indexPath,
   projectRoot,
   resultsFile,
@@ -17,7 +34,6 @@ async function runPlaywright({
   update,
 }: {
   artifacts: PlaywrightArtifacts;
-  bistroMode: boolean;
   indexPath: string;
   projectRoot: string;
   resultsFile: string;
@@ -27,13 +43,11 @@ async function runPlaywright({
   storybookPort: number;
   update: boolean;
 }): Promise<DiffResult[]> {
-  console.log(
-    bistroFormatter.middle({
-      bistroMode,
-      emoji: '🧪',
-      message: 'Running visual regression tests...',
-    }),
-  );
+  const titleMap = buildTitleMap({ stories });
+  const progress = createProgressList({
+    title: update ? 'Capturing baselines' : 'Comparing components',
+    total: stories.length,
+  });
 
   const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
   const args = [
@@ -48,8 +62,8 @@ async function runPlaywright({
     let testsFinished = false;
     let serverExitedEarly = false;
     let serverExitCode: number | null = null;
-    let suppressFailureDump = false;
     let stdoutBuffer = '';
+    let capturedLogs = '';
 
     const serverExitListener = (code: number | null) => {
       serverExitedEarly = !testsFinished;
@@ -61,6 +75,7 @@ async function runPlaywright({
     const serverMonitor = setInterval(() => {
       if (serverExitedEarly && !testsFinished) {
         clearInterval(serverMonitor);
+        progress.done();
         reject(
           new Error(
             `Storybook server exited during test execution (code ${serverExitCode ?? 'unknown'}).`,
@@ -69,33 +84,17 @@ async function runPlaywright({
       }
     }, serverMonitorIntervalMs);
 
-    const isProgressLine = ({ line }: { line: string }): boolean => {
-      const trimmed = line.trim();
-      if (!trimmed) return false;
-      // Live per-test progress from the list reporter.
-      if (/^[✓✔✘×]\s/.test(trimmed) || /^\d+\s+(passed|failed|flaky|skipped)/i.test(trimmed)) {
-        return true;
-      }
-      if (/^Running \d+ tests?/i.test(trimmed)) return true;
-      return false;
+    const handleReporterEvent = ({ event }: { event: ReporterEvent }): void => {
+      const story = event.title ? titleMap.get(event.title) : undefined;
+      const passed = event.status === 'passed';
+      progress.item({
+        durationMs: event.duration,
+        label: storyLabel({ story, title: event.title }),
+        passed,
+      });
     };
 
-    const isFailureDumpStart = ({ line }: { line: string }): boolean => {
-      const trimmed = line.trim();
-      return (
-        /^\d+\)\s/.test(trimmed) ||
-        /^Error:\s/i.test(trimmed) ||
-        /^Call log:/i.test(trimmed) ||
-        /^attachment #/i.test(trimmed) ||
-        /^Error Context:/i.test(trimmed) ||
-        /^Locator:/i.test(trimmed) ||
-        /^Snapshot:/i.test(trimmed) ||
-        /toHaveScreenshot/.test(trimmed) ||
-        /^\d+\s+failed/i.test(trimmed)
-      );
-    };
-
-    const forwardPlaywrightChunk = ({ chunk }: { chunk: string }): void => {
+    const processChunk = ({ chunk }: { chunk: string }): void => {
       if (process.env.DEBUG_VIZSTRO) {
         process.stdout.write(chunk);
         return;
@@ -106,18 +105,17 @@ async function runPlaywright({
       stdoutBuffer = lines.pop() ?? '';
 
       for (const line of lines) {
-        if (isProgressLine({ line })) {
-          suppressFailureDump = false;
-          process.stdout.write(`${line}\n`);
+        if (line.startsWith(REPORTER_MARKER)) {
+          try {
+            const event = JSON.parse(line.slice(REPORTER_MARKER.length)) as ReporterEvent;
+            handleReporterEvent({ event });
+          } catch {
+            // Ignore malformed reporter lines.
+          }
           continue;
         }
-
-        if (isFailureDumpStart({ line })) {
-          suppressFailureDump = true;
-          continue;
-        }
-
-        if (suppressFailureDump) continue;
+        // Everything else is raw Playwright output; keep it for logs-on-error.
+        capturedLogs += `${line}\n`;
       }
     };
 
@@ -134,18 +132,21 @@ async function runPlaywright({
     });
 
     proc.stdout?.setEncoding('utf8');
-    proc.stdout?.on('data', (data: string) => forwardPlaywrightChunk({ chunk: data }));
+    proc.stdout?.on('data', (data: string) => processChunk({ chunk: data }));
     proc.stderr?.setEncoding('utf8');
     proc.stderr?.on('data', (data: string) => {
       if (process.env.DEBUG_VIZSTRO) {
         process.stderr.write(data);
+        return;
       }
+      capturedLogs += data;
     });
 
     proc.on('close', code => {
       testsFinished = true;
       clearInterval(serverMonitor);
       serverProc.off('exit', serverExitListener);
+      progress.done();
 
       try {
         // Screenshot mismatches exit non-zero; still parse and return results so the
@@ -157,8 +158,10 @@ async function runPlaywright({
           return;
         }
 
+        printCapturedLogs({ logs: capturedLogs });
         reject(new Error(`Playwright tests failed with exit code ${code}`));
       } catch (error) {
+        printCapturedLogs({ logs: capturedLogs });
         reject(
           error instanceof Error ? error : new Error('Failed to parse Playwright JSON report.'),
         );
@@ -168,9 +171,18 @@ async function runPlaywright({
     proc.on('error', error => {
       clearInterval(serverMonitor);
       serverProc.off('exit', serverExitListener);
+      progress.done();
+      printCapturedLogs({ logs: capturedLogs });
       reject(error);
     });
   });
+}
+
+function printCapturedLogs({ logs }: { logs: string }): void {
+  const trimmed = logs.trim();
+  if (!trimmed) return;
+  process.stdout.write(`\n${colors.dim('Detailed logs:')}\n`);
+  process.stdout.write(`${trimmed}\n\n`);
 }
 
 export default runPlaywright;
