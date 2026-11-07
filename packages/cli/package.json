@@ -1,6 +1,6 @@
 {
   "name": "@vizstro/cli",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Vizstro CLI — local-first visual regression testing",
   "license": "MIT",
   "repository": {
