@@ -57,8 +57,6 @@ export default function DiffanyReportSlider({ actual, expected }: DiffanyReportS
 
   const atExpectedEdge = value <= EDGE_EPSILON;
   const atActualEdge = value >= 100 - EDGE_EPSILON;
-  const showExpectedTag = !atActualEdge;
-  const showActualTag = !atExpectedEdge;
   const showDivider = !atExpectedEdge && !atActualEdge;
 
   const sliderClassName = ['slider', 'slider-interactive', isDragging ? 'is-dragging' : '']
@@ -96,9 +94,6 @@ export default function DiffanyReportSlider({ actual, expected }: DiffanyReportS
           style={{ clipPath: `inset(0 ${100 - value}% 0 0)` }}
         />
 
-        {showExpectedTag && <span className='slider-tag slider-tag-expected'>Expected</span>}
-        {showActualTag && <span className='slider-tag slider-tag-actual'>Actual</span>}
-
         {showDivider && (
           <div aria-hidden='true' className='slider-divider' style={{ left: `${value}%` }}>
             <span className='slider-handle'>
@@ -107,6 +102,13 @@ export default function DiffanyReportSlider({ actual, expected }: DiffanyReportS
             </span>
           </div>
         )}
+      </div>
+
+      {/* Legend lives below the image so labels never obscure the comparison.
+          Position mirrors the stage: actual fills the left, expected the right. */}
+      <div className='slider-legend'>
+        <span className='slider-legend-item'>Actual</span>
+        <span className='slider-legend-item'>Expected</span>
       </div>
     </div>
   );

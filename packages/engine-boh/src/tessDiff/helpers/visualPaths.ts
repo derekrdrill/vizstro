@@ -10,6 +10,6 @@ export function computeVisualPaths(projectRoot: string) {
   const snapshotsDir = path.resolve(baselineDir, 'vizstro.visual.test.js-snapshots');
   const testResultsDir = path.resolve(projectRoot, 'vizstro/test-results');
   const snapshotDir = snapshotsDir;
-  const snapshotPathTemplate = '{snapshotDir}/{arg}-{platform}.png';
+  const snapshotPathTemplate = '{snapshotDir}/{arg}.png';
   return { baselineDir, snapshotDir, snapshotPathTemplate, snapshotsDir, testResultsDir };
 }

@@ -45,10 +45,49 @@ function getStoryData({ indexPath }: { indexPath: string }): StoryData[] {
   return storyDataEntries.filter(entry => entry.type !== 'docs');
 }
 
+// Preferred capture targets, tightest first. Storybook 7+ renders into
+// #storybook-root; older versions use #root; <body> is the guaranteed fallback.
+const SNAPSHOT_TARGET_SELECTORS = ['#storybook-root', '#root', 'body'] as const;
+
+/**
+ * Resolve the screenshot target deterministically.
+ *
+ * MUST be called only after the story has finished rendering (network idle,
+ * images, settle). The choice is driven purely by the fully-rendered DOM, so
+ * the baseline build (e.g. the baseline ref) and the candidate build (the
+ * working tree) always pick the same target for a given story — otherwise the
+ * same story would be cropped differently and fail with zero visual change.
+ *
+ * Precedence: first of #storybook-root / #root that is present AND has a
+ * non-zero rendered box wins (tight crop). Stories that leave the root empty or
+ * zero-size (overlays/portals to <body>, empty states) fall through to <body>,
+ * which is always renderable — this also avoids toHaveScreenshot hanging on an
+ * invisible element. boundingBox() is used instead of isVisible() because it
+ * reflects rendered layout, not a timing-sensitive visibility flag.
+ */
+async function resolveSnapshotTarget({ page }: { page: import('@playwright/test').Page }) {
+  for (const selector of SNAPSHOT_TARGET_SELECTORS) {
+    if (selector === 'body') {
+      break;
+    }
+
+    const locator = page.locator(selector).first();
+    if ((await locator.count()) === 0) {
+      continue;
+    }
+
+    const box = await locator.boundingBox();
+    if (box && box.width > 0 && box.height > 0) {
+      return locator;
+    }
+  }
+
+  return page.locator('body');
+}
+
 test.describe('Visual Regression Tests', () => {
   const projectRoot = process.env.VIZSTRO_PROJECT_ROOT || process.cwd();
   const port = Number(process.env.VIZSTRO_STORYBOOK_PORT) || 6006;
-  // const update = process.env.VIZSTRO_UPDATE === 'true';
   const storyIndexPath =
     process.env.VIZSTRO_STORY_INDEX_PATH ||
     path.join(projectRoot, 'storybook-static', 'index.json');
@@ -60,16 +99,11 @@ test.describe('Visual Regression Tests', () => {
       const url = getStorybookIframeUrl({ port, storyId: story.id });
       await page.goto(url, { waitUntil: 'domcontentloaded' });
 
-      // Keep body as the capture target so screenshots match existing baselines.
-      // (#storybook-root crops differently and will fail every story until re-baselined.)
-      const snapshotTarget = page.locator('body');
-      await snapshotTarget.waitFor({ state: 'visible', timeout: 10000 });
-
       // Wait for network idle
-      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+      await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
 
-      // Wait for images
-      const images = await snapshotTarget.locator('img').all();
+      // Wait for images (page-wide; target isn't chosen yet)
+      const images = await page.locator('img').all();
       await Promise.all(
         images.map(img =>
           img
@@ -97,18 +131,12 @@ test.describe('Visual Regression Tests', () => {
         content: '*,*::before,*::after{transition:none!important;animation:none!important;}',
       });
 
-      // Capture screenshot
-      // const screenshot = await snapshotTarget.screenshot();
+      // Resolve the target only now that the story is fully rendered, so the
+      // choice is based on settled layout (deterministic) — not a render race.
+      const snapshotTarget = await resolveSnapshotTarget({ page });
 
-      // // Let Playwright handle snapshot saving/comparison (matches reference project)
-      // // In update mode, Playwright will save to {snapshotDir}/{story.id}-{platform}.png
-      // // In diff mode, Playwright will compare against {snapshotDir}/{story.id}-{platform}.png
-      // await expect(screenshot).toMatchSnapshot(story.id, {
-      //   maxDiffPixelRatio: 0.01,
-      //   threshold: 0.01,
-      // });
-      // Use toHaveScreenshot directly on the locator (Playwright's recommended approach)
-      // This will save to {snapshotDir}/{story.id}-{platform}.png in update mode
+      // Compare against (or, in update mode, write) the baseline for this story.
+      // Playwright resolves the path via snapshotPathTemplate → {snapshotDir}/{story.id}.png.
       await expect(snapshotTarget).toHaveScreenshot(`${story.id}.png`, {
         // Prefer a small absolute pixel budget over a % of the full canvas.
         // ~1% of 1280x720 (maxDiffPixelRatio) hides real component changes.

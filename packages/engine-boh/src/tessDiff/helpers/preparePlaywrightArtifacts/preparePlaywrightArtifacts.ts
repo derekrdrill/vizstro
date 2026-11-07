@@ -37,6 +37,25 @@ function preparePlaywrightArtifacts({
   // Custom reporter: emits one sentinel line per finished test so the CLI can
   // render its own live per-component list instead of Playwright's raw output.
   const reporterContent = `const MARKER = '@@VIZ_TEST@@';
+const IS_UPDATE = process.env.VIZSTRO_UPDATE === 'true';
+
+// Classify each finished test so the CLI can distinguish a visual CHANGE
+// (pixel mismatch, amber) from a genuine ERROR (timeout, missing baseline,
+// element not visible, crash — red). Playwright surfaces a pixel mismatch as a
+// failed status whose error message is "Screenshot comparison failed: ...";
+// anything else is treated as an error. During baseline capture there is no
+// comparison, so any non-pass is an error.
+function classifyOutcome(result) {
+  if (result.status === 'passed') return 'passed';
+  const detail = (result.errors || [])
+    .map(function (error) {
+      return (error && (error.message || error.value)) || '';
+    })
+    .join('\\n');
+  const isMismatch = /screenshot comparison failed/i.test(detail);
+  return !IS_UPDATE && isMismatch ? 'changed' : 'errored';
+}
+
 class VizstroReporter {
   onTestEnd(test, result) {
     try {
@@ -44,7 +63,7 @@ class VizstroReporter {
         MARKER +
           JSON.stringify({
             duration: result.duration,
-            status: result.status,
+            outcome: classifyOutcome(result),
             title: test.title,
           }) +
           '\\n',
@@ -63,7 +82,9 @@ module.exports = VizstroReporter;
   testDir: ${JSON.stringify(projectRoot)},
   testMatch: 'vizstro.visual.test.js',
   snapshotDir: ${JSON.stringify(snapshotsDir)},
-  snapshotPathTemplate: '{snapshotDir}/{arg}-{platform}{ext}',
+  // No {platform} suffix: one baseline PNG per story shared across OSes
+  // (macOS local, Linux CI) so captures compare 1:1 everywhere.
+  snapshotPathTemplate: '{snapshotDir}/{arg}{ext}',
   outputDir: ${JSON.stringify(testResultsDir)},
   workers: ${workerCount},
   // Vizstro reporter = live per-component progress; json = structured summary.

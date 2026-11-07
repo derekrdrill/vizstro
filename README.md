@@ -57,8 +57,9 @@ viz report               # open the interactive Diffany report
 First-time / no baselines on the remote yet:
 
 ```bash
-viz diff --update        # capture baselines from the current checkout
-# commit & push vizstro/baselines/ on your baseline branch, then use viz sync on feature work
+# On your baseline branch (e.g. main): generate baselines from the current checkout,
+# then commit & push vizstro/baselines/. Feature branches run viz sync + viz diff.
+viz sync
 ```
 
 ## Workflow
@@ -69,14 +70,14 @@ viz diff --update        # capture baselines from the current checkout
 | **`viz diff`**   | On your feature branch                 | Builds Storybook for **this** checkout, screenshots stories, compares to baselines         |
 | **`viz report`** | After a diff with failures             | Serves the static Diffany UI for expected / actual / diff review                           |
 
-Typical loop: `sync` → change UI → `diff` → `report` → fix or accept (`diff --update` when intentional).
+Typical loop: `sync` → change UI → `diff` → `report` → fix, or land the change and let the next `sync` pick up the updated baseline from `baselineRef`.
 
 ## Commands
 
 ```text
 viz init
 viz sync [--branch <ref>]     # override config baselineRef for this run
-viz diff [--update]           # --update writes new baselines instead of failing on diffs
+viz diff                      # compare current branch vs baselines
 viz report
 ```
 

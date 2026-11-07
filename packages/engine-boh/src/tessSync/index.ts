@@ -16,14 +16,31 @@ const __dirname = path.dirname(__filename);
 type CapturedResult = { ok: boolean; output: string };
 
 /**
+ * Resolve a CLI name to its platform-correct executable. npm/yarn/npx are
+ * `.cmd` shims on Windows and must carry the extension when shell is disabled.
+ */
+function resolveBin(name: string): string {
+  if (process.platform === 'win32' && ['npm', 'npx', 'yarn'].includes(name)) {
+    return `${name}.cmd`;
+  }
+  return name;
+}
+
+/**
  * Async command runner so stage spinners keep ticking. Never use execSync for
  * long stages — it freezes the event loop and the UI looks stuck at 0ms.
+ *
+ * Commands are spawned argv-style with `shell: false`: user-controlled values
+ * (git refs, paths) are passed as discrete arguments and never interpolated
+ * into a shell string, so they can't inject or break the command.
  */
 function runCaptured({
+  args,
   command,
   cwd,
   env,
 }: {
+  args: string[];
   command: string;
   cwd: string;
   env?: NodeJS.ProcessEnv;
@@ -31,10 +48,10 @@ function runCaptured({
   const debug = Boolean(process.env.DEBUG_VIZSTRO);
 
   return new Promise(resolve => {
-    const proc = spawn(command, {
+    const proc = spawn(resolveBin(command), args, {
       cwd,
       env: env ? { ...process.env, ...env } : process.env,
-      shell: true,
+      shell: false,
       stdio: debug ? 'inherit' : ['ignore', 'pipe', 'pipe'],
     });
 
@@ -53,6 +70,59 @@ function runCaptured({
     });
     proc.on('close', code => {
       resolve({ ok: code === 0, output });
+    });
+  });
+}
+
+/**
+ * Export a git ref's tree into destDir without a shell pipe. Spawns
+ * `git archive <ref>` and streams its stdout into `tar -x`, keeping the ref a
+ * discrete argument (no `git archive ... | tar` shell string to inject into).
+ */
+function extractRefArchive({
+  cwd,
+  destDir,
+  ref,
+}: {
+  cwd: string;
+  destDir: string;
+  ref: string;
+}): Promise<CapturedResult> {
+  return new Promise(resolve => {
+    let output = '';
+    let archiveFailed = false;
+
+    const archive = spawn('git', ['archive', ref], {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const tar = spawn('tar', ['-x', '-C', destDir], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    archive.stdout.pipe(tar.stdin);
+
+    const collect = (data: Buffer) => {
+      output += data.toString();
+    };
+    archive.stderr.on('data', collect);
+    tar.stdout.on('data', collect);
+    tar.stderr.on('data', collect);
+
+    archive.on('error', error => {
+      archiveFailed = true;
+      output += error.message;
+      tar.stdin.end();
+    });
+    archive.on('close', code => {
+      if (code !== 0) archiveFailed = true;
+    });
+
+    tar.on('error', error => {
+      resolve({ ok: false, output: output || error.message });
+    });
+    tar.on('close', code => {
+      resolve({ ok: code === 0 && !archiveFailed, output });
     });
   });
 }
@@ -79,7 +149,8 @@ async function tessSync({
   // Fast path: fetch + checkout existing baselines straight from the ref.
   const fetchStage = createStage({ label: `Fetching ${resolvedBaselineRef}` });
   const fetched = await runCaptured({
-    command: `git fetch origin ${resolvedBaselineRef}`,
+    args: ['fetch', 'origin', resolvedBaselineRef],
+    command: 'git',
     cwd: projectRoot,
   });
   if (!fetched.ok) {
@@ -93,14 +164,16 @@ async function tessSync({
     label: `Checking out baselines from origin/${resolvedBaselineRef}`,
   });
   const checkedOut = await runCaptured({
-    command: `git checkout origin/${resolvedBaselineRef} -- ${VIZSTRO_BASELINE_DIR}`,
+    args: ['checkout', `origin/${resolvedBaselineRef}`, '--', VIZSTRO_BASELINE_DIR],
+    command: 'git',
     cwd: projectRoot,
   });
   if (checkedOut.ok) {
     checkoutStage.succeed('baselines synced');
     return;
   }
-  checkoutStage.fail('none committed — generating fresh baselines');
+  // Expected when baselines aren't in git yet — continue to generate them.
+  checkoutStage.succeed('none committed — generating fresh baselines');
 
   // Slow path: rebuild baselines from the ref in an isolated temp checkout.
   const tmpDir = fs.mkdtempSync(path.join(tmpdir(), 'vizstro-sync-'));
@@ -109,9 +182,10 @@ async function tessSync({
 
   try {
     const exportStage = createStage({ label: `Exporting ${resolvedBaselineRef}` });
-    const exported = await runCaptured({
-      command: `git archive origin/${resolvedBaselineRef} | tar -x -C ${tmpDir}`,
+    const exported = await extractRefArchive({
       cwd: projectRoot,
+      destDir: tmpDir,
+      ref: `origin/${resolvedBaselineRef}`,
     });
     if (!exported.ok) {
       exportStage.fail();
@@ -123,10 +197,15 @@ async function tessSync({
     process.chdir(tmpDir);
 
     const installStage = createStage({ label: 'Installing dependencies' });
-    let installed = await runCaptured({ command: 'yarn install --ignore-scripts', cwd: tmpDir });
+    let installed = await runCaptured({
+      args: ['install', '--ignore-scripts'],
+      command: 'yarn',
+      cwd: tmpDir,
+    });
     if (!installed.ok) {
       installed = await runCaptured({
-        command: 'npm install --ignore-scripts --legacy-peer-deps',
+        args: ['install', '--ignore-scripts', '--legacy-peer-deps'],
+        command: 'npm',
         cwd: tmpDir,
       });
     }
@@ -144,9 +223,13 @@ async function tessSync({
     }
 
     const buildStage = createStage({ label: 'Building Storybook' });
-    let built = await runCaptured({ command: 'npm run storybook:build', cwd: tmpDir });
+    let built = await runCaptured({
+      args: ['run', 'storybook:build'],
+      command: 'npm',
+      cwd: tmpDir,
+    });
     if (!built.ok) {
-      built = await runCaptured({ command: 'yarn storybook:build', cwd: tmpDir });
+      built = await runCaptured({ args: ['storybook:build'], command: 'yarn', cwd: tmpDir });
     }
     if (!built.ok) {
       buildStage.fail();
@@ -158,11 +241,15 @@ async function tessSync({
     // Internal-only: Storybook is served so Playwright can capture baselines from
     // the base ref. No URL — the user shouldn't open this (unlike viz diff).
     const serveStage = createStage({ label: 'Preparing baseline capture' });
-    serveProc = spawn('npx', ['http-server', 'storybook-static', '-p', storybookPort.toString()], {
-      cwd: tmpDir,
-      detached: false,
-      stdio: 'pipe',
-    });
+    serveProc = spawn(
+      resolveBin('npx'),
+      ['http-server', 'storybook-static', '-p', storybookPort.toString()],
+      {
+        cwd: tmpDir,
+        detached: false,
+        stdio: 'pipe',
+      },
+    );
 
     try {
       await new Promise<void>((resolve, reject) => {
@@ -214,7 +301,7 @@ async function tessSync({
   testDir: ${JSON.stringify(tmpDir)},
   testMatch: 'vizstro.visual.test.js',
   snapshotDir: ${JSON.stringify(snapshotsDir)},
-  snapshotPathTemplate: '{snapshotDir}/{arg}-{platform}{ext}',
+  snapshotPathTemplate: '{snapshotDir}/{arg}{ext}',
   outputDir: ${JSON.stringify(testResultsDir)},
   workers: ${VIZSTRO_PLAYWRIGHT_WORKERS},
 };
@@ -222,11 +309,11 @@ async function tessSync({
     fs.writeFileSync(playwrightConfig, configContent);
 
     const indexPath = path.resolve(tmpDir, storyIndexPath);
-    const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
     const captureStage = createStage({ label: 'Capturing baselines' });
     const captured = await runCaptured({
-      command: `${npx} playwright test --config ${playwrightConfig} --update-snapshots`,
+      args: ['playwright', 'test', '--config', playwrightConfig, '--update-snapshots'],
+      command: 'npx',
       cwd: tmpDir,
       env: {
         VIZSTRO_PROJECT_ROOT: tmpDir,
@@ -241,12 +328,6 @@ async function tessSync({
       serveProc = undefined;
     }
 
-    if (!captured.ok) {
-      captureStage.fail();
-      printCapturedLogs({ label: 'Detailed logs:', output: captured.output });
-      throw new Error('Failed to capture baselines.');
-    }
-
     process.chdir(originalCwd);
 
     const sourceSnapshots = path.join(
@@ -258,31 +339,49 @@ async function tessSync({
       'vizstro.visual.test.js-snapshots',
     );
 
-    if (!fs.existsSync(sourceSnapshots)) {
+    const sourcePngCount = fs.existsSync(sourceSnapshots)
+      ? fs.readdirSync(sourceSnapshots).filter(file => file.endsWith('.png')).length
+      : 0;
+
+    // Always keep whatever succeeded — a few story timeouts shouldn't discard the rest.
+    if (sourcePngCount > 0) {
+      fs.mkdirSync(targetSnapshots, { recursive: true });
+      const copyRecursive = (src: string, dest: string): void => {
+        const entries = fs.readdirSync(src, { withFileTypes: true });
+        for (const entry of entries) {
+          const srcPath = path.join(src, entry.name);
+          const destPath = path.join(dest, entry.name);
+          if (entry.isDirectory()) {
+            fs.mkdirSync(destPath, { recursive: true });
+            copyRecursive(srcPath, destPath);
+          } else {
+            fs.copyFileSync(srcPath, destPath);
+          }
+        }
+      };
+      copyRecursive(sourceSnapshots, targetSnapshots);
+    }
+
+    if (!captured.ok) {
+      captureStage.fail(
+        sourcePngCount > 0
+          ? `wrote ${sourcePngCount} baselines, some stories failed`
+          : 'no baselines written',
+      );
+      printCapturedLogs({ label: 'Detailed logs:', output: captured.output });
+      throw new Error(
+        sourcePngCount > 0
+          ? `Baseline capture finished with failures (${sourcePngCount} baselines were still written to ${VIZSTRO_BASELINE_DIR}). Re-run after fixing the failing stories.`
+          : 'Failed to capture baselines.',
+      );
+    }
+
+    if (sourcePngCount === 0) {
       captureStage.fail();
       throw new Error(`Snapshots not found at ${sourceSnapshots}. Baselines were not generated.`);
     }
 
-    fs.mkdirSync(targetSnapshots, { recursive: true });
-    const copyRecursive = (src: string, dest: string): void => {
-      const entries = fs.readdirSync(src, { withFileTypes: true });
-      for (const entry of entries) {
-        const srcPath = path.join(src, entry.name);
-        const destPath = path.join(dest, entry.name);
-        if (entry.isDirectory()) {
-          fs.mkdirSync(destPath, { recursive: true });
-          copyRecursive(srcPath, destPath);
-        } else {
-          fs.copyFileSync(srcPath, destPath);
-        }
-      }
-    };
-    copyRecursive(sourceSnapshots, targetSnapshots);
-
-    const snapshotCount = fs
-      .readdirSync(targetSnapshots)
-      .filter(file => file.endsWith('.png')).length;
-    captureStage.succeed(`${snapshotCount} baselines`);
+    captureStage.succeed(`${sourcePngCount} baselines`);
   } finally {
     if (serveProc) {
       try {

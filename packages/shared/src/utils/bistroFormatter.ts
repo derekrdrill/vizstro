@@ -1,6 +1,6 @@
 /**
  * Bistro formatter for character-driven output messages.
- * Provides consistent formatting for Chef Viz, Sous Tess, and Diffany the Expo.
+ * Provides consistent formatting for Chef Vizcenzo, Sous Tess, and Diffany the Expo.
  */
 
 type BistroCharacter = 'chef' | 'tess' | 'diffany';
@@ -66,7 +66,7 @@ function getCharacterName({
   const shouldUseFullName = isStartOrEnd || isFirstCall;
 
   if (character === 'chef') {
-    return 'Chef Viz';
+    return shouldUseFullName ? 'Chef Vizcenzo' : 'Vizcenzo';
   }
 
   if (character === 'tess') {

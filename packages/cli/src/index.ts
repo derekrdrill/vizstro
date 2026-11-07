@@ -24,11 +24,7 @@ program
   )
   .action(sync);
 
-program
-  .command('diff')
-  .description('Run visual regression diff')
-  .option('--update', 'Update snapshots instead of comparing')
-  .action(diff);
+program.command('diff').description('Run visual regression diff').action(diff);
 
 program.command('report').description('Open the Diffany visual report').action(report);
 

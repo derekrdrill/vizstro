@@ -150,6 +150,13 @@ body {
     border-color: rgba(248, 113, 113, 0.35);
   }
 
+  /* Changes are a review signal, not an error — amber, distinct from fail red. */
+  .status-pill-warn {
+    color: var(--changed);
+    background: var(--changed-surface);
+    border-color: rgba(234, 179, 8, 0.35);
+  }
+
   /* Layout */
   .report-main {
     @apply mx-auto w-full max-w-[1080px] px-6 box-border;
@@ -195,6 +202,10 @@ body {
   }
 
   .stat-card-removed .stat-card-accent {
+    background: var(--removed);
+  }
+
+  .stat-card-errored .stat-card-accent {
     background: var(--removed);
   }
 
@@ -272,6 +283,54 @@ body {
     color: var(--changed);
     background: var(--changed-surface);
     border-color: rgba(234, 179, 8, 0.35);
+  }
+
+  /* Severity metric surfaced on changed cards (absolute pixels, not %). */
+  .diff-metric {
+    @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium tabular-nums;
+    color: var(--text-muted);
+    background: var(--surface-base);
+    border: 1px solid var(--border-subtle);
+  }
+
+  /* Error panel shown in place of the image stage for no-media failures. */
+  .diff-error {
+    @apply flex flex-col gap-3 rounded-lg p-4 box-border;
+    background: var(--removed-surface);
+    border: 1px solid rgba(248, 113, 113, 0.35);
+  }
+
+  .diff-error-head {
+    @apply flex items-center justify-between gap-3 flex-wrap;
+  }
+
+  .diff-error-title {
+    @apply font-semibold text-sm;
+    color: var(--removed);
+  }
+
+  .diff-error-copy {
+    @apply rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors outline-none;
+    color: var(--text-primary);
+    background: var(--surface-raised);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .diff-error-copy:hover {
+    background: var(--surface-inset);
+  }
+
+  .diff-error-copy:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent-strong);
+  }
+
+  .diff-error-body {
+    @apply m-0 whitespace-pre-wrap break-words text-xs leading-relaxed rounded-md p-3 box-border overflow-auto;
+    max-height: 320px;
+    color: var(--text-primary);
+    background: var(--surface-inset);
+    border: 1px solid var(--border-subtle);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
   /* Segmented control */
@@ -363,20 +422,15 @@ body {
     border-radius: 0;
   }
 
-  .slider-tag {
-    @apply absolute top-2 z-10 rounded-md px-2 py-1 text-xs font-semibold pointer-events-none;
-    color: var(--text-primary);
-    background: rgba(11, 17, 32, 0.72);
-    border: 1px solid var(--border-subtle);
-    backdrop-filter: blur(4px);
+  /* Static legend under the slider — mirrors the stage (actual left, expected
+     right) without overlaying the image. */
+  .slider-legend {
+    @apply flex items-center justify-between mt-2 px-1 text-xs font-medium;
+    color: var(--text-muted);
   }
 
-  .slider-tag-expected {
-    @apply left-2;
-  }
-
-  .slider-tag-actual {
-    @apply right-2;
+  .slider-legend-item {
+    @apply uppercase tracking-wide;
   }
 
   .slider-divider {

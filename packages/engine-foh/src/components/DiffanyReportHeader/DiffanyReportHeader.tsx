@@ -1,9 +1,35 @@
 import type { ReportMeta } from '../../types';
 
 type DiffanyReportHeaderProps = {
-  hasFailures: boolean;
+  changeCount: number;
+  errorCount: number;
   meta: ReportMeta | null;
 };
+
+function resolveStatus({ changeCount, errorCount }: { changeCount: number; errorCount: number }): {
+  className: string;
+  label: string;
+} {
+  const hasChanges = changeCount > 0;
+  const hasErrors = errorCount > 0;
+
+  if (hasErrors && hasChanges) {
+    return {
+      className: 'status-pill-fail',
+      label: `${changeCount} changed · ${errorCount} error${errorCount === 1 ? '' : 's'}`,
+    };
+  }
+  if (hasErrors) {
+    return {
+      className: 'status-pill-fail',
+      label: `${errorCount} error${errorCount === 1 ? '' : 's'}`,
+    };
+  }
+  if (hasChanges) {
+    return { className: 'status-pill-warn', label: `${changeCount} changed` };
+  }
+  return { className: 'status-pill-pass', label: 'All clear' };
+}
 
 function formatTimestamp({ iso }: { iso: string | null }): string | null {
   if (!iso) return null;
@@ -17,14 +43,20 @@ function formatTimestamp({ iso }: { iso: string | null }): string | null {
   });
 }
 
-export default function DiffanyReportHeader({ hasFailures, meta }: DiffanyReportHeaderProps) {
+export default function DiffanyReportHeader({
+  changeCount,
+  errorCount,
+  meta,
+}: DiffanyReportHeaderProps) {
   const timestamp = formatTimestamp({ iso: meta?.generatedAt ?? null });
   const hasBranch = Boolean(meta?.branch);
   const hasTimestamp = Boolean(timestamp);
   const hasMeta = Boolean(meta);
 
-  const statusClassName = hasFailures ? 'status-pill-fail' : 'status-pill-pass';
-  const statusLabel = hasFailures ? `${meta?.failed ?? 0} failed` : 'All clear';
+  const { className: statusClassName, label: statusLabel } = resolveStatus({
+    changeCount,
+    errorCount,
+  });
 
   return (
     <header className='report-header'>

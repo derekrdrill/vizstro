@@ -1,5 +1,8 @@
 import { spawn, type ChildProcess } from 'child_process';
 
+// npx is an `npx.cmd` shim on Windows; use the right name for shell-less spawn.
+const NPX_BIN = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+
 function startStorybookServer({
   port,
   projectRoot,
@@ -7,7 +10,7 @@ function startStorybookServer({
   port: number;
   projectRoot: string;
 }): ChildProcess {
-  const serverProc = spawn('npx', ['http-server', 'storybook-static', '-p', port.toString()], {
+  const serverProc = spawn(NPX_BIN, ['http-server', 'storybook-static', '-p', port.toString()], {
     cwd: projectRoot,
     detached: false,
     stdio: ['ignore', 'pipe', 'pipe'],

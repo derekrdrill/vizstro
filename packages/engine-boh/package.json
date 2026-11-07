@@ -35,6 +35,7 @@
     "@playwright/test": "^1.57.0",
     "@vizstro/core": "workspace:^",
     "@vizstro/shared": "workspace:^",
+    "http-server": "^14.1.1",
     "p-limit": "^5.0.0",
     "simple-git": "^3.25.0",
     "wait-on": "^9.0.3"

@@ -5,19 +5,32 @@ import { colors, createStage } from '@vizstro/shared/dist/utils/stageRenderer.js
 
 type CommandResult = { code: number | null; output: string };
 
+/**
+ * Resolve a CLI name to its platform-correct executable. npm/yarn are `.cmd`
+ * shims on Windows and need the extension when shell is disabled.
+ */
+function resolveBin(name: string): string {
+  if (process.platform === 'win32' && ['npm', 'yarn'].includes(name)) {
+    return `${name}.cmd`;
+  }
+  return name;
+}
+
 function runCaptured({
+  args,
   command,
   projectRoot,
 }: {
+  args: string[];
   command: string;
   projectRoot: string;
 }): Promise<CommandResult> {
   const debug = Boolean(process.env.DEBUG_VIZSTRO);
 
   return new Promise(resolve => {
-    const proc = spawn(command, {
+    const proc = spawn(resolveBin(command), args, {
       cwd: projectRoot,
-      shell: true,
+      shell: false,
       stdio: debug ? 'inherit' : ['ignore', 'pipe', 'pipe'],
     });
 
@@ -52,9 +65,13 @@ async function buildStorybook({ projectRoot }: { projectRoot: string }): Promise
   const stage = createStage({ label: 'Building Storybook' });
 
   // Try npm first, then yarn as a fallback for projects that use it.
-  let result = await runCaptured({ command: 'npm run storybook:build', projectRoot });
+  let result = await runCaptured({ args: ['run', 'storybook:build'], command: 'npm', projectRoot });
   if (result.code !== 0) {
-    const fallback = await runCaptured({ command: 'yarn storybook:build', projectRoot });
+    const fallback = await runCaptured({
+      args: ['storybook:build'],
+      command: 'yarn',
+      projectRoot,
+    });
     if (fallback.code === 0) {
       result = fallback;
     } else {

@@ -14,13 +14,35 @@ type DiffEntry = {
   actual?: string | null;
   diff?: string | null;
   diffRatio?: number | null;
+  error?: string | null;
   expected?: string | null;
+  // true = the run could not produce a comparison (crash / timeout / missing
+  // snapshot) → an ERROR to fix. false = a real visual CHANGE to review.
+  isError: boolean;
   label: string;
   pixelsChanged?: number | null;
   storyId: string | null;
   storyName: string | null;
   storyTitle: string | null;
   type: 'new' | 'changed' | 'removed';
+};
+
+type ReportMeta = {
+  added: number;
+  branch: string | null;
+  changed: number;
+  errored: number;
+  generatedAt: string;
+  passed: number;
+  removed: number;
+  total: number;
+};
+
+type WriteDiffReportResult = {
+  diffsPath: string;
+  entries: DiffEntry[];
+  meta: ReportMeta;
+  reportDir: string;
 };
 
 function findFileByName({
@@ -96,7 +118,7 @@ function writeDiffReport({
 }: {
   projectRoot?: string;
   results: DiffResult[];
-}): { diffsPath: string; reportDir: string } {
+}): WriteDiffReportResult {
   const reportDir = path.join(projectRoot, 'vizstro', 'report');
   const mediaRoot = path.join(reportDir, VIZSTRO_RESULTS_SUBPATH);
   const testResultsDir = path.join(projectRoot, 'vizstro', 'test-results');
@@ -105,7 +127,6 @@ function writeDiffReport({
     VIZSTRO_BASELINE_DIR,
     'vizstro.visual.test.js-snapshots',
   );
-  const platform = process.platform;
 
   ensureEmptyDir({ dirPath: mediaRoot });
   fs.mkdirSync(reportDir, { recursive: true });
@@ -126,7 +147,7 @@ function writeDiffReport({
       fileName: `${storyId}${VIZSTRO_DIFF_FILE_SUFFIX}`,
       rootDir: testResultsDir,
     });
-    const expectedSource = path.join(baselineSnapshotsDir, `${storyId}-${platform}.png`);
+    const expectedSource = path.join(baselineSnapshotsDir, `${storyId}.png`);
 
     const hasActual = copyIfExists({
       destination: path.join(storyMediaDir, 'actual.png'),
@@ -144,11 +165,16 @@ function writeDiffReport({
     const type: DiffEntry['type'] =
       !hasExpected && hasActual ? 'new' : !hasActual && hasExpected ? 'removed' : 'changed';
 
+    // No comparable media at all = the run couldn't compare this story.
+    const isError = !hasActual && !hasDiff && !hasExpected;
+
     entries.push({
       actual: hasActual ? `${VIZSTRO_RESULTS_SUBPATH}/${storyId}/actual.png` : null,
       diff: hasDiff ? `${VIZSTRO_RESULTS_SUBPATH}/${storyId}/diff.png` : null,
       diffRatio: result.diffRatio ?? null,
+      error: result.error ?? null,
       expected: hasExpected ? `${VIZSTRO_RESULTS_SUBPATH}/${storyId}/expected.png` : null,
+      isError,
       label:
         result.storyTitle && result.storyName
           ? `${result.storyTitle} › ${result.storyName}`
@@ -166,14 +192,17 @@ function writeDiffReport({
 
   const total = results.length;
   const failed = failedResults.length;
-  const meta = {
-    added: entries.filter(entry => entry.type === 'new').length,
+  // Changes (added/updated/removed) are counted from entries that actually
+  // produced media; errors are counted separately so the two never conflate.
+  const changeEntries = entries.filter(entry => !entry.isError);
+  const meta: ReportMeta = {
+    added: changeEntries.filter(entry => entry.type === 'new').length,
     branch: readGitBranch({ projectRoot }),
-    changed: entries.filter(entry => entry.type === 'changed').length,
-    failed,
+    changed: changeEntries.filter(entry => entry.type === 'changed').length,
+    errored: entries.filter(entry => entry.isError).length,
     generatedAt: new Date().toISOString(),
     passed: total - failed,
-    removed: entries.filter(entry => entry.type === 'removed').length,
+    removed: changeEntries.filter(entry => entry.type === 'removed').length,
     total,
   };
   fs.writeFileSync(
@@ -182,7 +211,9 @@ function writeDiffReport({
     'utf8',
   );
 
-  return { diffsPath, reportDir };
+  return { diffsPath, entries, meta, reportDir };
 }
+
+export type { DiffEntry, ReportMeta };
 
 export default writeDiffReport;
