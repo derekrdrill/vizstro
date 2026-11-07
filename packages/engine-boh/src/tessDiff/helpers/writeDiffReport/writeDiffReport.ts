@@ -38,6 +38,11 @@ type ReportMeta = {
   total: number;
 };
 
+type ReportConfig = {
+  defaultCollapsed: boolean;
+  groupByHierarchy: boolean;
+};
+
 type WriteDiffReportResult = {
   diffsPath: string;
   entries: DiffEntry[];
@@ -114,9 +119,11 @@ function copyIfExists({
  */
 function writeDiffReport({
   projectRoot = process.cwd(),
+  reportConfig,
   results,
 }: {
   projectRoot?: string;
+  reportConfig?: ReportConfig;
   results: DiffResult[];
 }): WriteDiffReportResult {
   const reportDir = path.join(projectRoot, 'vizstro', 'report');
@@ -211,9 +218,19 @@ function writeDiffReport({
     'utf8',
   );
 
+  // Report UI preferences (grouping/collapse). Written only when provided so the
+  // report falls back to its own defaults if a run omits config.
+  if (reportConfig) {
+    fs.writeFileSync(
+      path.join(reportDir, 'report-config.json'),
+      `${JSON.stringify(reportConfig, null, 2)}\n`,
+      'utf8',
+    );
+  }
+
   return { diffsPath, entries, meta, reportDir };
 }
 
-export type { DiffEntry, ReportMeta };
+export type { DiffEntry, ReportConfig, ReportMeta };
 
 export default writeDiffReport;

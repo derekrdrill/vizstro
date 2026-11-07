@@ -1,6 +1,13 @@
 import fs from 'fs';
 import path from 'path';
-import type { VizstroConfig } from '@vizstro/shared/dist/types.js';
+import type { VizstroConfig, VizstroReportConfig } from '@vizstro/shared/dist/types.js';
+
+type ResolvedReportConfig = Required<VizstroReportConfig>;
+
+const DEFAULT_REPORT_CONFIG: ResolvedReportConfig = {
+  defaultCollapsed: false,
+  groupByHierarchy: true,
+};
 
 /**
  * Reads the Vizstro configuration file.
@@ -43,4 +50,22 @@ function getBistroMode({ projectRoot = process.cwd() }: { projectRoot?: string }
   }
 }
 
-export { getBistroMode, readConfig };
+/**
+ * Resolves Diffany report preferences, filling in defaults for any omitted keys
+ * so the report always receives a complete config.
+ */
+function getReportConfig({
+  projectRoot = process.cwd(),
+}: {
+  projectRoot?: string;
+}): ResolvedReportConfig {
+  try {
+    const config = readConfig({ projectRoot });
+    return { ...DEFAULT_REPORT_CONFIG, ...config.report };
+  } catch {
+    return { ...DEFAULT_REPORT_CONFIG };
+  }
+}
+
+export { getBistroMode, getReportConfig, readConfig };
+export type { ResolvedReportConfig };

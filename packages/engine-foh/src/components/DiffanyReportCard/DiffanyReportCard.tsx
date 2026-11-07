@@ -1,10 +1,19 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import useLightbox from '../../hooks/useLightbox';
 import type { DiffEntry } from '../../types';
 import DiffanyReportError from '../DiffanyReportError/DiffanyReportError';
+import DiffanyReportExpandControl from '../DiffanyReportExpandControl/DiffanyReportExpandControl';
 import DiffanyReportImage from '../DiffanyReportImage/DiffanyReportImage';
 import DiffanyReportSlider from '../DiffanyReportSlider/DiffanyReportSlider';
+
+// The preview stage adapts to each component's natural aspect ratio (so tall
+// page-sized stories get vertical room) but is clamped so nothing is absurdly
+// wide or tall, and capped by `max-height` in CSS. The chosen aspect is applied
+// to the whole card, so it stays constant across all tabs (no resize-on-switch).
+const MIN_STAGE_ASPECT = 0.5;
+const MAX_STAGE_ASPECT = 2.5;
 
 const TAB = {
   ACTUAL: 'actual',
@@ -30,8 +39,28 @@ type DiffanyReportCardProps = {
 
 export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
   const [activeTab, setActiveTab] = useState<string>(TAB.SIDE_BY_SIDE);
+  const [stageAspect, setStageAspect] = useState<number | null>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const idBase = useId();
+  const { open } = useLightbox();
+
+  // Preload a representative image to learn the component's natural aspect ratio
+  // once, independent of which tab is active.
+  const primarySrc = diff.actual || diff.expected || diff.diff || null;
+  useEffect(() => {
+    if (!primarySrc) return;
+    const image = new Image();
+    const handleLoad = () => {
+      const { naturalHeight, naturalWidth } = image;
+      if (naturalWidth > 0 && naturalHeight > 0) {
+        const ratio = naturalWidth / naturalHeight;
+        setStageAspect(Math.min(MAX_STAGE_ASPECT, Math.max(MIN_STAGE_ASPECT, ratio)));
+      }
+    };
+    image.addEventListener('load', handleLoad);
+    image.src = `/${primarySrc}`;
+    return () => image.removeEventListener('load', handleLoad);
+  }, [primarySrc]);
 
   const badge =
     diff.type === 'new'
@@ -93,6 +122,47 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
     tabRefs.current[nextIndex]?.focus();
   };
 
+  const openLightbox = () => {
+    if (shouldShowSingleImage) {
+      const src = `/${isRemoved ? diff.expected : diff.actual}`;
+      open({
+        alt: isRemoved ? 'Baseline (removed)' : 'Actual',
+        kind: 'image',
+        src,
+      });
+      return;
+    }
+    if (isSlider && diff.actual && diff.expected) {
+      open({
+        actual: `/${diff.actual}`,
+        expected: `/${diff.expected}`,
+        kind: 'slider',
+        label: `${diff.label} · Slider`,
+      });
+      return;
+    }
+    if (isDiff && diff.diff) {
+      open({ alt: 'Diff', kind: 'image', src: `/${diff.diff}` });
+      return;
+    }
+    if (isExpected && diff.expected) {
+      open({ alt: 'Expected', kind: 'image', src: `/${diff.expected}` });
+      return;
+    }
+    if (isActual && diff.actual) {
+      open({ alt: 'Actual', kind: 'image', src: `/${diff.actual}` });
+      return;
+    }
+    if (shouldShowSideBySide && diff.actual && diff.expected) {
+      open({
+        actual: `/${diff.actual}`,
+        expected: `/${diff.expected}`,
+        kind: 'side',
+        label: `${diff.label} · Side-by-side`,
+      });
+    }
+  };
+
   return (
     <div className='diff-block'>
       <div className='diff-label-row'>
@@ -149,7 +219,11 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
             id={panelId}
             role='tabpanel'
           >
-            <div className='diff-stage'>
+            <div
+              className='diff-stage'
+              style={{ '--stage-aspect': stageAspect ?? undefined } as React.CSSProperties}
+            >
+              <DiffanyReportExpandControl onExpand={openLightbox} />
               {shouldShowSingleImage && (
                 <div className='single-image-block'>
                   <div className='side-label'>{isRemoved ? 'Baseline (removed)' : 'Actual'}</div>

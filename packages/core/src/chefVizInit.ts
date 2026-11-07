@@ -6,6 +6,10 @@ import type { VizstroConfig } from '@vizstro/shared/dist/types.js';
 const DEFAULT_CONFIG: VizstroConfig = {
   baselineRef: 'main',
   bistroMode: true,
+  report: {
+    defaultCollapsed: false,
+    groupByHierarchy: true,
+  },
   storybook: {
     indexPath: './storybook-static/index.json',
     port: 6006,

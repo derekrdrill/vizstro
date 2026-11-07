@@ -41,19 +41,36 @@ const IS_UPDATE = process.env.VIZSTRO_UPDATE === 'true';
 
 // Classify each finished test so the CLI can distinguish a visual CHANGE
 // (pixel mismatch, amber) from a genuine ERROR (timeout, missing baseline,
-// element not visible, crash — red). Playwright surfaces a pixel mismatch as a
-// failed status whose error message is "Screenshot comparison failed: ...";
-// anything else is treated as an error. During baseline capture there is no
-// comparison, so any non-pass is an error.
+// element not visible, crash — red). A screenshot comparison ALWAYS emits
+// expected/actual/diff image attachments; their presence is the definitive
+// signal of a change. An infra error never gets that far. We avoid matching on
+// Playwright's error wording because it changes between versions (e.g.
+// "Screenshot comparison failed" vs "expect(locator).toHaveScreenshot(...) failed").
+// During baseline capture there is no comparison, so any non-pass is an error.
 function classifyOutcome(result) {
   if (result.status === 'passed') return 'passed';
+  if (IS_UPDATE) return 'errored';
+
+  const attachments = result.attachments || [];
+  const hasComparisonImage = attachments.some(function (attachment) {
+    const attachmentPath = (attachment && attachment.path) || '';
+    const attachmentName = (attachment && attachment.name) || '';
+    return (
+      /(expected|actual|diff)\\.png$/i.test(attachmentPath) ||
+      /(expected|actual|diff)/i.test(attachmentName)
+    );
+  });
+  if (hasComparisonImage) return 'changed';
+
+  // Fallback: recognize the screenshot assertion by its (version-dependent) text.
   const detail = (result.errors || [])
     .map(function (error) {
       return (error && (error.message || error.value)) || '';
     })
     .join('\\n');
-  const isMismatch = /screenshot comparison failed/i.test(detail);
-  return !IS_UPDATE && isMismatch ? 'changed' : 'errored';
+  const looksLikeMismatch =
+    /tohavescreenshot|screenshot comparison failed|pixels .*are different/i.test(detail);
+  return looksLikeMismatch ? 'changed' : 'errored';
 }
 
 class VizstroReporter {

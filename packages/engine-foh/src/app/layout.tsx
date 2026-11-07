@@ -1,5 +1,6 @@
 import './globals.css';
 import type { Metadata } from 'next';
+import DiffanyLightboxProvider from '../components/DiffanyLightboxProvider/DiffanyLightboxProvider';
 
 export const metadata: Metadata = {
   description: 'Visual regression testing report by Diffany the Expo',
@@ -13,7 +14,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang='en'>
-      <body>{children}</body>
+      <body>
+        <DiffanyLightboxProvider>{children}</DiffanyLightboxProvider>
+      </body>
     </html>
   );
 }

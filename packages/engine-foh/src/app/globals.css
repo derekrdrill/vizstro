@@ -65,6 +65,10 @@ body {
     var(--surface-base);
 }
 
+/*
+ * Remaining component classes below are still used by header/card/stats/etc.
+ * Migrate those to inline cn() next; keep tokens + global img treatment here.
+ */
 @layer components {
   .app {
     @apply w-full min-h-screen;
@@ -74,7 +78,6 @@ body {
     color: var(--text-muted);
   }
 
-  /* Header */
   .report-header {
     @apply sticky top-0 z-20 w-full border-b backdrop-blur;
     background: rgba(11, 17, 32, 0.82);
@@ -150,19 +153,16 @@ body {
     border-color: rgba(248, 113, 113, 0.35);
   }
 
-  /* Changes are a review signal, not an error — amber, distinct from fail red. */
   .status-pill-warn {
     color: var(--changed);
     background: var(--changed-surface);
     border-color: rgba(234, 179, 8, 0.35);
   }
 
-  /* Layout */
   .report-main {
     @apply mx-auto w-full max-w-[1080px] px-6 box-border;
   }
 
-  /* Stat cards */
   .stat-grid {
     @apply grid gap-3 mt-6 mb-2;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -209,7 +209,6 @@ body {
     background: var(--removed);
   }
 
-  /* Empty state */
   .empty-state {
     @apply mx-auto my-16 flex max-w-md flex-col items-center gap-3 text-center;
   }
@@ -285,7 +284,6 @@ body {
     border-color: rgba(234, 179, 8, 0.35);
   }
 
-  /* Severity metric surfaced on changed cards (absolute pixels, not %). */
   .diff-metric {
     @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium tabular-nums;
     color: var(--text-muted);
@@ -293,7 +291,6 @@ body {
     border: 1px solid var(--border-subtle);
   }
 
-  /* Error panel shown in place of the image stage for no-media failures. */
   .diff-error {
     @apply flex flex-col gap-3 rounded-lg p-4 box-border;
     background: var(--removed-surface);
@@ -333,7 +330,6 @@ body {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
-  /* Segmented control */
   .segmented {
     @apply relative mx-auto mb-4 grid p-1 rounded-xl box-border w-full max-w-[680px];
     grid-template-columns: repeat(var(--segment-count, 5), 1fr);
@@ -374,10 +370,10 @@ body {
     @apply m-0 p-0 bg-transparent;
   }
 
-  /* Shared stage so every view occupies the same footprint. */
   .diff-stage {
     @apply relative w-full overflow-hidden rounded-lg box-border;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: var(--stage-aspect, 16 / 9);
+    max-height: 72vh;
     background: var(--surface-inset);
     border: 1px solid var(--border-subtle);
   }
@@ -386,75 +382,13 @@ body {
     @apply flex h-full w-full items-center justify-center;
   }
 
-  .diff-stage img {
+  /* Static preview images only. Slider images size themselves inline and must
+     not inherit max-h / w-auto or they pin left in the stage. */
+  .diff-stage-inner img,
+  .side-cell img,
+  .single-image-block img {
     @apply max-h-full max-w-full w-auto h-auto object-contain;
     min-height: 0;
-  }
-
-  .slider-container {
-    @apply w-full h-full box-border;
-  }
-
-  .slider {
-    @apply relative w-full h-full overflow-hidden select-none;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .slider-interactive {
-    @apply cursor-ew-resize outline-none;
-    touch-action: none;
-  }
-
-  .slider-interactive.is-dragging {
-    @apply cursor-grabbing;
-  }
-
-  .slider-interactive:focus-visible {
-    box-shadow: 0 0 0 2px var(--accent-strong);
-  }
-
-  .slider-img {
-    @apply absolute left-0 top-0 w-full h-full object-contain box-border;
-    min-height: 0;
-    max-width: none;
-    border: 0;
-    border-radius: 0;
-  }
-
-  /* Static legend under the slider — mirrors the stage (actual left, expected
-     right) without overlaying the image. */
-  .slider-legend {
-    @apply flex items-center justify-between mt-2 px-1 text-xs font-medium;
-    color: var(--text-muted);
-  }
-
-  .slider-legend-item {
-    @apply uppercase tracking-wide;
-  }
-
-  .slider-divider {
-    @apply absolute top-0 bottom-0 z-10 pointer-events-none;
-    width: 0;
-    border-left: 2px solid rgba(248, 250, 252, 0.9);
-    box-shadow: 0 0 0 1px rgba(2, 6, 23, 0.35);
-    transform: translateX(-1px);
-  }
-
-  .slider-handle {
-    @apply absolute top-1/2 flex items-center justify-center rounded-full;
-    left: 0;
-    width: 28px;
-    height: 28px;
-    transform: translate(-50%, -50%);
-    background: rgba(248, 250, 252, 0.95);
-    color: var(--surface-base);
-    box-shadow: 0 2px 8px rgba(2, 6, 23, 0.45);
-  }
-
-  .slider-handle-arrow {
-    @apply text-sm font-bold leading-none;
-    margin: 0 -1px;
   }
 
   .side-by-side {
@@ -481,7 +415,6 @@ body {
 img {
   @apply rounded h-auto box-border;
   border: 1px solid var(--border-strong);
-  /* Checkerboard so transparent/alpha regions are obvious without tinting pixels. */
   background-color: #f8fafc;
   background-image:
     linear-gradient(45deg, #dbe2ea 25%, transparent 25%),
@@ -517,14 +450,6 @@ img {
     @apply order-1 mr-2;
   }
 
-  .tab-btn-bar {
-    @apply gap-1 justify-center p-1;
-  }
-
-  .tab-btn {
-    @apply w-auto px-3 py-2 text-sm;
-  }
-
   img {
     @apply max-w-full mx-auto;
   }
@@ -540,33 +465,6 @@ img {
   }
 
   .diff-block {
-    @apply w-full max-w-full my-4 p-4;
-  }
-
-  .slider-container,
-  .slider,
-  img,
-  .slider-img {
-    @apply max-w-full;
-  }
-
-  .page-title {
-    @apply text-2xl;
-  }
-
-  .page-subtitle {
-    @apply text-base;
-  }
-
-  .summary-list {
-    @apply max-w-full px-2;
-  }
-
-  .diff-block {
-    @apply p-3;
-  }
-
-  .tab-btn {
-    @apply w-full text-center;
+    @apply w-full max-w-full my-4 p-3;
   }
 }

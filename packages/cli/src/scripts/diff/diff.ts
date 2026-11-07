@@ -1,4 +1,4 @@
-import { getBistroMode } from '@vizstro/core/dist/chefVizConfig.js';
+import { getBistroMode, getReportConfig } from '@vizstro/core/dist/chefVizConfig.js';
 import writeDiffReport from '@vizstro/engine-boh/dist/tessDiff/helpers/writeDiffReport/writeDiffReport.js';
 import tessDiff from '@vizstro/engine-boh/dist/tessDiff/index.js';
 import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
@@ -74,7 +74,8 @@ async function diff(): Promise<void> {
     process.stdout.write('\n');
 
     const results = await tessDiff({ projectRoot });
-    const { entries, meta } = writeDiffReport({ projectRoot, results });
+    const reportConfig = getReportConfig({ projectRoot });
+    const { entries, meta } = writeDiffReport({ projectRoot, reportConfig, results });
     copyReportApp({ projectRoot });
 
     printSummary({ entries, meta });

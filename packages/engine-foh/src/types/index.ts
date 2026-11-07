@@ -31,3 +31,21 @@ export type ReportMeta = {
   removed: number;
   total: number;
 };
+
+/**
+ * Report UI preferences emitted alongside diffs.json (report-config.json).
+ */
+export type ReportConfig = {
+  defaultCollapsed: boolean;
+  groupByHierarchy: boolean;
+};
+
+/**
+ * Data inlined into the static export by the CLI so the report renders without
+ * a network fetch (works served or opened directly as a file).
+ */
+export type InlineReportData = {
+  diffs?: DiffEntry[];
+  meta?: ReportMeta | null;
+  reportConfig?: ReportConfig | null;
+};

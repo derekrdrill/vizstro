@@ -1,33 +1,34 @@
 'use client';
 
-import { DiffanyReportCard, DiffanyReportHeader, DiffanyReportStatCard } from '../components';
+import { useState } from 'react';
+import {
+  DiffanyReportCard,
+  DiffanyReportGroup,
+  DiffanyReportHeader,
+  DiffanyReportStatCard,
+  DiffanyReportToolbar,
+} from '../components';
+import type { BulkToggle } from '../components/DiffanyReportGroup/DiffanyReportGroup';
 import useDiffanyReportController from '../hooks/useDiffanyReportController';
+import useDiffanyReportFilters from '../hooks/useDiffanyReportFilters';
+import groupReportEntries from '../utils/groupReportEntries';
 
 /**
  * Diffany the Expo's Report - Main page
  * Presents visual regression test findings in an elegant, interactive format.
  */
-// A diff with no comparable media is an error (run couldn't compare), not a change.
-function isErrorEntry(diff: {
-  actual?: string | null;
-  diff?: string | null;
-  expected?: string | null;
-  isError?: boolean;
-}): boolean {
-  if (typeof diff.isError === 'boolean') return diff.isError;
-  return !diff.actual && !diff.diff && !diff.expected;
-}
-
 export default function ReportPage() {
-  const { diffs, error, loading, meta } = useDiffanyReportController();
+  const { diffs, error, loading, meta, reportConfig } = useDiffanyReportController();
+  const { active, clearFilters, counts, filtered, isFiltering, query, setQuery, toggleCategory } =
+    useDiffanyReportFilters({ diffs });
 
   const hasDiffs = diffs.length > 0;
-  const changeDiffs = diffs.filter(diff => !isErrorEntry(diff));
 
-  const newCount = meta?.added ?? changeDiffs.filter(diff => diff.type === 'new').length;
-  const changedCount = meta?.changed ?? changeDiffs.filter(diff => diff.type === 'changed').length;
-  const removedCount = meta?.removed ?? changeDiffs.filter(diff => diff.type === 'removed').length;
-  const errorCount = meta?.errored ?? diffs.filter(isErrorEntry).length;
+  // Stats reflect the whole run (never the active filter).
+  const changedCount = meta?.changed ?? counts.changed;
+  const newCount = meta?.added ?? counts.new;
+  const removedCount = meta?.removed ?? counts.removed;
+  const errorCount = meta?.errored ?? counts.errored;
   const totalCount = meta?.total ?? diffs.length;
   const changeCount = newCount + changedCount + removedCount;
 
@@ -37,6 +38,19 @@ export default function ReportPage() {
   const shouldShowDiffs = !loading && !error && hasDiffs;
   const shouldShowStats = !loading && !error;
   const hasErroredStories = errorCount > 0;
+
+  const [bulkToggle, setBulkToggle] = useState<BulkToggle | null>(null);
+  const expandAll = () =>
+    setBulkToggle(previous => ({ open: true, version: (previous?.version ?? 0) + 1 }));
+  const collapseAll = () =>
+    setBulkToggle(previous => ({ open: false, version: (previous?.version ?? 0) + 1 }));
+
+  const hasResults = filtered.length > 0;
+  const shouldGroup = reportConfig.groupByHierarchy;
+  const groups = shouldGroup ? groupReportEntries({ entries: filtered }) : null;
+  // Show expand/collapse whenever grouping is on and snapshots are in view —
+  // including during search, and even if results land in a single folder.
+  const showGroupControls = Boolean(shouldGroup && hasResults);
 
   return (
     <div className='app'>
@@ -75,6 +89,21 @@ export default function ReportPage() {
           </div>
         )}
 
+        {shouldShowDiffs && (
+          <DiffanyReportToolbar
+            active={active}
+            counts={counts}
+            isFiltering={isFiltering}
+            matchCount={filtered.length}
+            onClear={clearFilters}
+            onCollapseAll={showGroupControls ? collapseAll : undefined}
+            onExpandAll={showGroupControls ? expandAll : undefined}
+            onQueryChange={setQuery}
+            onToggle={toggleCategory}
+            query={query}
+          />
+        )}
+
         <div aria-busy={isLoading} className='gallery'>
           {isLoading && <p className='centered muted'>Loading diffs…</p>}
           {hasError && (
@@ -93,7 +122,31 @@ export default function ReportPage() {
               </p>
             </div>
           )}
-          {shouldShowDiffs && diffs.map(diff => <DiffanyReportCard diff={diff} key={diff.label} />)}
+
+          {shouldShowDiffs && !hasResults && (
+            <div className='empty-state'>
+              <h2 className='empty-state-title'>No matches</h2>
+              <p className='empty-state-subtitle muted'>
+                No components match your search or filters.
+              </p>
+              <button className='report-clear' onClick={clearFilters} type='button'>
+                Clear filters
+              </button>
+            </div>
+          )}
+
+          {shouldShowDiffs &&
+            hasResults &&
+            (shouldGroup && groups
+              ? groups.map(group => (
+                  <DiffanyReportGroup
+                    bulk={bulkToggle}
+                    defaultCollapsed={reportConfig.defaultCollapsed}
+                    group={group}
+                    key={group.path}
+                  />
+                ))
+              : filtered.map(diff => <DiffanyReportCard diff={diff} key={diff.label} />))}
         </div>
       </main>
     </div>
