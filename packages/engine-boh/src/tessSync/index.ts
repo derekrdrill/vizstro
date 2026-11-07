@@ -4,13 +4,17 @@ import { tmpdir } from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getBistroMode, readConfig } from '@vizstro/core/dist/chefVizConfig.js';
+import {
+  VIZSTRO_BASELINE_DIR,
+  VIZSTRO_PLAYWRIGHT_WORKERS,
+} from '@vizstro/shared/dist/constants.js';
 import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function tessSync({
-  baselineRef = 'main',
+  baselineRef,
   projectRoot = process.cwd(),
 }: {
   baselineRef?: string;
@@ -18,39 +22,36 @@ async function tessSync({
 }): Promise<void> {
   const config = readConfig({ projectRoot });
   const bistroMode = getBistroMode({ projectRoot });
-
-  if (config.baselineSource.type !== 'local') {
-    throw new Error(
-      `Baseline sync only works with local baseline source. Current: ${config.baselineSource.type}`,
-    );
-  }
+  const resolvedBaselineRef = baselineRef || config.baselineRef || 'main';
+  const storybookPort = config.storybook.port;
+  const storyIndexPath = config.storybook.indexPath;
 
   try {
     console.log(
       bistroFormatter.middle({
         bistroMode,
         emoji: '🔄',
-        message: `Fetching latest from ${baselineRef}...`,
+        message: `Fetching latest from ${resolvedBaselineRef}...`,
       }),
     );
 
     // Fetch latest baseline branch
-    execSync(`git fetch origin ${baselineRef}`, {
+    execSync(`git fetch origin ${resolvedBaselineRef}`, {
       cwd: projectRoot,
       stdio: 'inherit',
     });
 
-    // Try to checkout baselines from origin/${baselineRef}
+    // Try to checkout baselines from origin/${resolvedBaselineRef}
     console.log(
       bistroFormatter.middle({
         bistroMode,
         emoji: '📥',
-        message: `Checking out baselines from origin/${baselineRef}...`,
+        message: `Checking out baselines from origin/${resolvedBaselineRef}...`,
       }),
     );
 
     try {
-      execSync(`git checkout origin/${baselineRef} -- ${config.baselineDir}`, {
+      execSync(`git checkout origin/${resolvedBaselineRef} -- ${VIZSTRO_BASELINE_DIR}`, {
         cwd: projectRoot,
         stdio: 'inherit',
       });
@@ -77,11 +78,11 @@ async function tessSync({
         bistroFormatter.middle({
           bistroMode,
           emoji: '🔨',
-          message: `Exporting ${baselineRef} branch to temporary directory...`,
+          message: `Exporting ${resolvedBaselineRef} branch to temporary directory...`,
         }),
       );
 
-      execSync(`git archive origin/${baselineRef} | tar -x -C ${tmpDir}`, {
+      execSync(`git archive origin/${resolvedBaselineRef} | tar -x -C ${tmpDir}`, {
         cwd: projectRoot,
         stdio: 'inherit',
       });
@@ -113,11 +114,8 @@ async function tessSync({
       const tmpConfigPath = path.join(tmpDir, 'vizstro.config.json');
       if (!fs.existsSync(tmpConfigPath)) {
         const tmpConfig = {
-          baselineDir: config.baselineDir,
-          baselineSource: { type: 'local' as const },
           bistroMode: config.bistroMode,
-          parallelization: config.parallelization,
-          testSources: config.testSources,
+          storybook: config.storybook,
         };
         fs.writeFileSync(tmpConfigPath, JSON.stringify(tmpConfig, null, 2) + '\n');
       }
@@ -153,7 +151,7 @@ async function tessSync({
       // Start http-server in background (like reference project)
       const serveProc = spawn(
         'npx',
-        ['http-server', 'storybook-static', '-p', config.testSources.port.toString()],
+        ['http-server', 'storybook-static', '-p', storybookPort.toString()],
         {
           cwd: tmpDir,
           detached: false,
@@ -170,7 +168,7 @@ async function tessSync({
 
         const checkReady = setInterval(async () => {
           try {
-            const response = await fetch(`http://localhost:${config.testSources.port}`);
+            const response = await fetch(`http://localhost:${storybookPort}`);
             if (response.ok) {
               clearInterval(checkReady);
               clearTimeout(timeout);
@@ -198,7 +196,7 @@ async function tessSync({
       }
 
       // Create Playwright config (mimic reference project)
-      const baselineDir = path.resolve(tmpDir, config.baselineDir);
+      const baselineDir = path.resolve(tmpDir, VIZSTRO_BASELINE_DIR);
       const snapshotsDir = path.join(baselineDir, 'vizstro.visual.test.js-snapshots');
       const testResultsDir = path.join(tmpDir, 'vizstro', 'test-results');
       fs.mkdirSync(snapshotsDir, { recursive: true });
@@ -211,13 +209,13 @@ async function tessSync({
   snapshotDir: ${JSON.stringify(snapshotsDir)},
   snapshotPathTemplate: '{snapshotDir}/{arg}-{platform}{ext}',
   outputDir: ${JSON.stringify(testResultsDir)},
-  workers: ${config.parallelization.workers},
+  workers: ${VIZSTRO_PLAYWRIGHT_WORKERS},
 };
 `;
       fs.writeFileSync(playwrightConfig, configContent);
 
       // Get story index path
-      const indexPath = path.resolve(tmpDir, config.testSources.indexPath);
+      const indexPath = path.resolve(tmpDir, storyIndexPath);
 
       // Run Playwright with --update-snapshots (mimic reference project's run-vrt.sh update)
       const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
@@ -227,7 +225,7 @@ async function tessSync({
           ...process.env,
           VIZSTRO_PROJECT_ROOT: tmpDir,
           VIZSTRO_STORY_INDEX_PATH: indexPath,
-          VIZSTRO_STORYBOOK_PORT: String(config.testSources.port),
+          VIZSTRO_STORYBOOK_PORT: String(storybookPort),
           VIZSTRO_UPDATE: 'true',
         },
         stdio: 'inherit',
@@ -239,9 +237,9 @@ async function tessSync({
       // Step 5: Copy back baselines/snapshots from the temp dir to the main project
       process.chdir(originalCwd);
 
-      const sourceBaselines = path.resolve(tmpDir, config.baselineDir);
+      const sourceBaselines = path.resolve(tmpDir, VIZSTRO_BASELINE_DIR);
       const sourceSnapshots = path.join(sourceBaselines, 'vizstro.visual.test.js-snapshots');
-      const targetBaselines = path.resolve(projectRoot, config.baselineDir);
+      const targetBaselines = path.resolve(projectRoot, VIZSTRO_BASELINE_DIR);
       const targetSnapshots = path.join(targetBaselines, 'vizstro.visual.test.js-snapshots');
 
       if (fs.existsSync(sourceSnapshots)) {

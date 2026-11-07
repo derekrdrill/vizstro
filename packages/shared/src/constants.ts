@@ -17,6 +17,10 @@ const VIZSTRO_PLATFORM_SUFFIXES = ['linux', 'darwin', 'win32'];
 const VIZSTRO_DIFFS_JSON_FILENAME = 'diffs.json';
 const VIZSTRO_STORY_INDEX_CACHE_FILENAME = 'story-index-cache.json';
 
+// Fixed on-disk layout (CI syncs baselines here on the fly; no config needed)
+const VIZSTRO_BASELINE_DIR = './vizstro/baselines';
+const VIZSTRO_PLAYWRIGHT_WORKERS = 1;
+
 // Paths relative to report app (for web serving)
 const VIZSTRO_RESULTS_SUBPATH = 'test-results';
 
@@ -30,6 +34,7 @@ const getStorybookIframeUrl = ({ port = 6006, storyId }: { storyId: string; port
 
 export {
   VIZSTRO_ACTUAL_FILE_SUFFIX,
+  VIZSTRO_BASELINE_DIR,
   VIZSTRO_BODY_SELECTOR,
   VIZSTRO_DIFFS_JSON_FILENAME,
   VIZSTRO_DIFF_FILE_SUFFIX,
@@ -38,6 +43,7 @@ export {
   VIZSTRO_MAX_DIFF_PIXEL_RATIO,
   VIZSTRO_NETWORK_IDLE_TIMEOUT,
   VIZSTRO_PLATFORM_SUFFIXES,
+  VIZSTRO_PLAYWRIGHT_WORKERS,
   VIZSTRO_RESULTS_SUBPATH,
   VIZSTRO_ROOT_SELECTOR,
   VIZSTRO_SNAPSHOT_THRESHOLD,

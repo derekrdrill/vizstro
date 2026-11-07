@@ -16,14 +16,10 @@ function readConfig({ projectRoot = process.cwd() }: { projectRoot?: string }): 
     const configContent = fs.readFileSync(configPath, 'utf8');
     const config = JSON.parse(configContent) as VizstroConfig;
 
-    // Validate required fields
-    if (
-      !config.baselineDir ||
-      !config.baselineSource ||
-      !config.testSources ||
-      !config.parallelization
-    ) {
-      throw new Error('Invalid config: missing required fields');
+    if (!config.storybook?.port || !config.storybook?.indexPath) {
+      throw new Error(
+        'Invalid config: storybook.port and storybook.indexPath are required in vizstro.config.json',
+      );
     }
 
     return config;

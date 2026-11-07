@@ -1,19 +1,15 @@
 import path from 'path';
+import { VIZSTRO_BASELINE_DIR } from '@vizstro/shared/dist/constants.js';
 
 /**
  * Compute canonical paths for visual regression runs based on projectRoot.
  * Centralizes baseline and snapshot layout to match reference setup.
  */
 export function computeVisualPaths(projectRoot: string) {
-  // Baselines reside under vizstro/baselines
-  const baselineDir = path.resolve(projectRoot, 'vizstro/baselines');
-  // Snapshots directory used by Playwright (matching the reference project)
+  const baselineDir = path.resolve(projectRoot, VIZSTRO_BASELINE_DIR);
   const snapshotsDir = path.resolve(baselineDir, 'vizstro.visual.test.js-snapshots');
-  // Where test results (JSON, actual/diff images) go
   const testResultsDir = path.resolve(projectRoot, 'vizstro/test-results');
-  // SnapshotDir that Playwright should consider
   const snapshotDir = snapshotsDir;
-  // Simple, explicit template: include platform-specific suffix and a real file extension
   const snapshotPathTemplate = '{snapshotDir}/{arg}-{platform}.png';
   return { baselineDir, snapshotDir, snapshotPathTemplate, snapshotsDir, testResultsDir };
 }

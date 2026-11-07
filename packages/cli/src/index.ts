@@ -15,7 +15,14 @@ program
 
 program.command('init').description('Initialize Vizstro in the project').action(init);
 
-program.command('sync').description('Sync baselines from main branch').action(sync);
+program
+  .command('sync')
+  .description('Sync baselines from the configured baseline branch')
+  .option(
+    '--branch <ref>',
+    'Git branch/ref to sync from (overrides vizstro.config.json baselineRef)',
+  )
+  .action(sync);
 
 program
   .command('diff')

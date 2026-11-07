@@ -1,20 +1,8 @@
 {
-  "baselineDir": "./vizstro/baselines",
-  "baselineSource": {
-    "type": "local"
-  },
+  "baselineRef": "main",
   "bistroMode": true,
-  "dependencyGraph": {
-    "enabled": false,
-    "gitRef": "main"
-  },
-  "parallelization": {
-    "workers": 3
-  },
-  "testSources": {
+  "storybook": {
     "indexPath": "./storybook-static/index.json",
-    "port": 6006,
-    "type": "storybook"
-  },
-  "tier": "free"
+    "port": 6006
+  }
 }

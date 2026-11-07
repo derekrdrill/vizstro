@@ -2,7 +2,11 @@ import { getBistroMode } from '@vizstro/core/dist/chefVizConfig.js';
 import tessSync from '@vizstro/engine-boh/dist/tessSync/index.js';
 import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 
-async function sync(): Promise<void> {
+async function sync({
+  branch,
+}: {
+  branch?: string;
+} = {}): Promise<void> {
   try {
     const bistroMode = getBistroMode({});
 
@@ -14,7 +18,7 @@ async function sync(): Promise<void> {
       }),
     );
 
-    await tessSync({});
+    await tessSync({ baselineRef: branch });
 
     console.log(
       bistroFormatter.end({

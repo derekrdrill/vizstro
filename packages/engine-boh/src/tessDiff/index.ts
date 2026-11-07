@@ -1,6 +1,10 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getBistroMode, readConfig } from '@vizstro/core/dist/chefVizConfig.js';
+import {
+  VIZSTRO_BASELINE_DIR,
+  VIZSTRO_PLAYWRIGHT_WORKERS,
+} from '@vizstro/shared/dist/constants.js';
 import bistroFormatter from '@vizstro/shared/dist/utils/bistroFormatter.js';
 import getStoryData from '@vizstro/shared/dist/utils/getStoryData.js';
 import type { DiffResult } from '@vizstro/shared/dist/types.js';
@@ -29,7 +33,7 @@ async function tessDiff({
 }): Promise<DiffResult[]> {
   const config = readConfig({ projectRoot });
   const bistroMode = getBistroMode({ projectRoot });
-  const storybookPort = port || config.testSources.port || 6006;
+  const storybookPort = port || config.storybook.port || 6006;
 
   await buildStorybook({ bistroMode, projectRoot });
 
@@ -58,7 +62,7 @@ async function tessDiff({
       }),
     );
 
-    const storyIndexPath = path.resolve(projectRoot, config.testSources.indexPath);
+    const storyIndexPath = path.resolve(projectRoot, config.storybook.indexPath);
     const stories = getStoryData({ indexPath: storyIndexPath }) as StoryMeta[];
 
     console.log(
@@ -71,10 +75,10 @@ async function tessDiff({
 
     const testFileSource = path.join(__dirname, 'visual.test.js');
     const artifacts = preparePlaywrightArtifacts({
-      baselineDir: config.baselineDir,
+      baselineDir: VIZSTRO_BASELINE_DIR,
       projectRoot,
       testFileSource,
-      workers: config.parallelization.workers,
+      workers: VIZSTRO_PLAYWRIGHT_WORKERS,
     });
 
     try {

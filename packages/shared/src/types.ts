@@ -2,22 +2,20 @@
  * Minimal shared types for Vizstro core functionality
  */
 
-interface TestSources {
-  type: 'storybook';
-  port: number;
-  indexPath: string;
-}
-
 interface VizstroConfig {
-  baselineDir: string;
-  baselineSource: {
-    type: 'local';
+  /**
+   * Git branch/ref to sync baselines from (e.g. "main", "master", "release/1.x").
+   * Defaults to "main" when omitted.
+   */
+  baselineRef?: string;
+  /** Fancy CLI messaging. Defaults to true when omitted. */
+  bistroMode?: boolean;
+  storybook: {
+    /** Path to Storybook's index.json (usually after build-storybook). */
+    indexPath: string;
+    /** Port used to serve Storybook during sync/diff. */
+    port: number;
   };
-  testSources: TestSources;
-  parallelization: {
-    workers: number;
-  };
-  bistroMode: boolean;
 }
 
 interface StoryData {
@@ -41,4 +39,4 @@ interface DiffResult {
   diffRatio?: number;
 }
 
-export type { DiffResult, StoryData, TestSources, VizstroConfig };
+export type { DiffResult, StoryData, VizstroConfig };

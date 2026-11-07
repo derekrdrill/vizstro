@@ -1,20 +1,14 @@
 import fs from 'fs';
 import path from 'path';
+import { VIZSTRO_BASELINE_DIR } from '@vizstro/shared/dist/constants.js';
 import type { VizstroConfig } from '@vizstro/shared/dist/types.js';
 
 const DEFAULT_CONFIG: VizstroConfig = {
-  baselineDir: './vizstro/baselines',
-  baselineSource: {
-    type: 'local',
-  },
+  baselineRef: 'main',
   bistroMode: true,
-  parallelization: {
-    workers: 3,
-  },
-  testSources: {
+  storybook: {
     indexPath: './storybook-static/index.json',
     port: 6006,
-    type: 'storybook',
   },
 };
 
@@ -28,7 +22,7 @@ async function chefVizInit({
   projectRoot?: string;
 }): Promise<void> {
   const configPath = path.join(projectRoot, 'vizstro.config.json');
-  const baselineDir = path.join(projectRoot, DEFAULT_CONFIG.baselineDir);
+  const baselineDir = path.join(projectRoot, VIZSTRO_BASELINE_DIR);
   const snapshotsDir = path.join(baselineDir, 'vizstro.visual.test.js-snapshots');
   const testResultsDir = path.join(projectRoot, 'vizstro', 'test-results');
 

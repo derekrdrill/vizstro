@@ -1,9 +1,9 @@
 import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { readConfig } from '@vizstro/core/dist/chefVizConfig.js';
 import {
   VIZSTRO_ACTUAL_FILE_SUFFIX,
+  VIZSTRO_BASELINE_DIR,
   VIZSTRO_DIFFS_JSON_FILENAME,
   VIZSTRO_DIFF_FILE_SUFFIX,
   VIZSTRO_RESULTS_SUBPATH,
@@ -97,13 +97,12 @@ function writeDiffReport({
   projectRoot?: string;
   results: DiffResult[];
 }): { diffsPath: string; reportDir: string } {
-  const config = readConfig({ projectRoot });
   const reportDir = path.join(projectRoot, 'vizstro', 'report');
   const mediaRoot = path.join(reportDir, VIZSTRO_RESULTS_SUBPATH);
   const testResultsDir = path.join(projectRoot, 'vizstro', 'test-results');
   const baselineSnapshotsDir = path.resolve(
     projectRoot,
-    config.baselineDir,
+    VIZSTRO_BASELINE_DIR,
     'vizstro.visual.test.js-snapshots',
   );
   const platform = process.platform;
