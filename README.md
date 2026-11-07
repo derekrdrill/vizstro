@@ -2,50 +2,195 @@
 
 > The visual testing bistro 👨‍🍳
 
-Vizstro is a local-first, flexible, and fast visual regression testing (VRT) tool for developers, with optional cloud-based collaboration. It prioritizes developer control, speed, seamless CI/CD integration, and scalable workflows.
+Local-first visual regression testing for **Storybook**. Sync baselines from a git ref, diff your branch, open an interactive report — without giving up control of your kitchen.
 
-## The Story
+Built by **Chef Vizcenzo**, **Sous Tess**, and **Diffany the Expo**.
 
-Vizstro is more than a tool—it's a bistro founded by a team of passionate professionals who left the corporate world to build something better. Built by **Chef Vizcenzo**, **Sous Tess**, and **Diffany the Expo**, Vizstro empowers developers to own their kitchen and control their results.
+## Prerequisites
 
-## Quick Start
+- Node.js **≥ 18**
+- A Storybook project with a **`storybook:build`** script (e.g. `storybook build`)
+- Git (for `viz sync`)
+- Playwright browsers available to the project (`npx playwright install` once if needed)
 
-```bash
-# Initialize Vizstro in your project
-npx viz init
+## Install
 
-# Sync baselines from main branch
-npx viz sync
-
-# Run visual regression tests
-npx viz diff
-
-# View interactive report
-npx viz report
-```
-
-## Development
-
-This is a monorepo built with pnpm workspaces.
+**Project (recommended for teams / CI):**
 
 ```bash
-# Install dependencies
-pnpm install
-
-# Build all packages
-pnpm build
-
-# Run development mode
-pnpm dev
+npm install -D @vizstro/cli
+# yarn add -D @vizstro/cli
+# pnpm add -D @vizstro/cli
 ```
+
+Then use `npx viz …` / `yarn viz …` / `pnpm exec viz …`, or add scripts:
+
+```json
+{
+  "scripts": {
+    "viz:sync": "viz sync",
+    "viz:diff": "viz diff",
+    "viz:report": "viz report"
+  }
+}
+```
+
+**Global (bare `viz` anywhere):**
+
+```bash
+npm install -g @vizstro/cli
+# pnpm add -g @vizstro/cli
+viz --help
+```
+
+> After a new release, reinstall at the new version (`@vizstro/cli@x.y.z` or `@latest`). Registries do **not** overwrite an existing version — republishing the same number won’t update consumers.
+
+## Quick start
+
+```bash
+viz init                 # vizstro.config.json + .gitignore entries
+viz sync                 # baselines from baselineRef (default: main)
+viz diff                 # compare current branch vs baselines
+viz report               # open the interactive Diffany report
+```
+
+First-time / no baselines on the remote yet:
+
+```bash
+viz diff --update        # capture baselines from the current checkout
+# commit & push vizstro/baselines/ on your baseline branch, then use viz sync on feature work
+```
+
+## Workflow
+
+| Step             | When                                   | What it does                                                                               |
+| ---------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **`viz sync`**   | Start of a feature / in CI before diff | Pulls baselines from `baselineRef` (or generates them from that ref if none are committed) |
+| **`viz diff`**   | On your feature branch                 | Builds Storybook for **this** checkout, screenshots stories, compares to baselines         |
+| **`viz report`** | After a diff with failures             | Serves the static Diffany UI for expected / actual / diff review                           |
+
+Typical loop: `sync` → change UI → `diff` → `report` → fix or accept (`diff --update` when intentional).
+
+## Commands
+
+```text
+viz init
+viz sync [--branch <ref>]     # override config baselineRef for this run
+viz diff [--update]           # --update writes new baselines instead of failing on diffs
+viz report
+```
+
+### Environment
+
+| Variable          | Effect                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `DEBUG_VIZSTRO=1` | Stream raw Storybook / Playwright logs (default CLI is staged + quiet; dumps detail on failure) |
+
+## Configuration
+
+`viz init` writes `vizstro.config.json`:
+
+```json
+{
+  "baselineRef": "main",
+  "bistroMode": true,
+  "storybook": {
+    "indexPath": "./storybook-static/index.json",
+    "port": 6006
+  }
+}
+```
+
+| Field                 | Meaning                                                             |
+| --------------------- | ------------------------------------------------------------------- |
+| `baselineRef`         | Git branch/ref `viz sync` uses (e.g. `main`, `release/1.x`)         |
+| `bistroMode`          | Character-flavored CLI copy (`true` by default)                     |
+| `storybook.indexPath` | Path to Storybook’s `index.json` after `storybook:build`            |
+| `storybook.port`      | Local port used while serving the static Storybook for capture/diff |
+
+Baselines live under `./vizstro/baselines` (fixed path — not configurable).
+
+### Baselines in git (or not)
+
+`viz init` appends:
+
+```gitignore
+vizstro/
+vizstro.visual.test.js
+vizstro.reporter.cjs
+playwright.config.vizstro.js
+```
+
+That ignores the whole `vizstro/` tree — including baselines. Pick a mode:
+
+| Mode                                     | What you do                                                                             | Pros                                                                   | Cons                                                            |
+| ---------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
+| **Commit baselines** (simple day-to-day) | Stop ignoring baselines (see below), commit `vizstro/baselines` on your baseline branch | Fast `viz sync` (git checkout); easy to review baseline updates in PRs | Extra binary assets in the repo                                 |
+| **Don’t commit**                         | Leave `vizstro/` ignored                                                                | Smaller repo; no PNG noise in git                                      | Every `viz sync` rebuilds baselines from `baselineRef` (slower) |
+
+**Commit baselines — simplest fix:** remove the `vizstro/` line from `.gitignore`, then ignore only local junk:
+
+```gitignore
+# Vizstro — keep baselines tracked; ignore local output + ephemeral runners
+vizstro/test-results/
+vizstro.visual.test.js
+vizstro.reporter.cjs
+playwright.config.vizstro.js
+```
+
+**Or** keep `vizstro/` and un-ignore baselines:
+
+```gitignore
+vizstro/
+!vizstro/baselines/
+!vizstro/baselines/**
+```
+
+Either way, commit baselines on `baselineRef` (e.g. `main`). Feature branches run `viz sync` then `viz diff`.
+
+This isn’t a `vizstro.config.json` setting — it’s just `.gitignore` + whether you commit the folder. Sync already handles both: checkout if present, otherwise generate from the ref.
+
+## CI (sketch)
+
+No hosted Vizstro infra required for the basic loop:
+
+1. Checkout the PR
+2. `viz sync` (baselines from `baselineRef`)
+3. `viz diff`
+4. Upload `vizstro/` report output (or your report dir) as a workflow artifact; link it from the PR
+
+Ephemeral hosted preview URLs are optional later — the report is static HTML.
 
 ## Packages
 
-- `@vizstro/cli` - Command-line interface
-- `@vizstro/core` - Configuration and initialization (Chef Vizcenzo)
-- `@vizstro/engine-boh` - Computation and baselines (Sous Tess)
-- `@vizstro/engine-foh` - Presentation and reports (Diffany the Expo)
-- `@vizstro/shared` - Shared utilities and types
+| Package               | Role                            |
+| --------------------- | ------------------------------- |
+| `@vizstro/cli`        | `viz` binary                    |
+| `@vizstro/core`       | Config + init (Chef Vizcenzo)   |
+| `@vizstro/engine-boh` | Sync, capture, diff (Sous Tess) |
+| `@vizstro/engine-foh` | Diffany report UI               |
+| `@vizstro/shared`     | Types, constants, shared utils  |
+
+Install **`@vizstro/cli`** only as a consumer — it pulls the rest in.
+
+## Development (this repo)
+
+pnpm workspace monorepo:
+
+```bash
+pnpm install
+pnpm build
+pnpm publish:packages    # after bumping versions
+```
+
+Local CLI against another project without publishing:
+
+```bash
+pnpm build
+cd packages/cli && pnpm link --global
+# … in the other project: viz diff
+pnpm uninstall --global @vizstro/cli   # when done
+```
 
 ## License
 
