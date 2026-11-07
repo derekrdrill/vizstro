@@ -1,21 +1,42 @@
 {
   "name": "@vizstro/engine-boh",
   "version": "0.1.0",
-  "private": true,
+  "description": "Vizstro back-of-house engine — sync and visual diff (Sous Tess)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/derekrdrill/vizstro.git",
+    "directory": "packages/engine-boh"
+  },
   "type": "module",
-  "main": "./src/tessSync.ts",
+  "main": "./dist/tessSync/index.js",
+  "types": "./dist/tessSync/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/tessSync/index.d.ts",
+      "import": "./dist/tessSync/index.js"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "prepublishOnly": "pnpm build"
   },
   "dependencies": {
-    "@vizstro/core": "workspace:*",
-    "@vizstro/shared": "workspace:*",
     "@playwright/test": "^1.57.0",
+    "@vizstro/core": "workspace:^",
+    "@vizstro/shared": "workspace:^",
     "p-limit": "^5.0.0",
     "simple-git": "^3.25.0",
-    "typescript": "^5.7.2",
     "wait-on": "^9.0.3"
   },
   "devDependencies": {

@@ -1,17 +1,38 @@
 {
   "name": "@vizstro/core",
   "version": "0.1.0",
-  "private": true,
+  "description": "Vizstro configuration and initialization (Chef Vizcenzo)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/derekrdrill/vizstro.git",
+    "directory": "packages/core"
+  },
   "type": "module",
-  "main": "./src/chefVizInit.ts",
-  "types": "./src/chefVizInit.ts",
+  "main": "./dist/chefVizInit.js",
+  "types": "./dist/chefVizInit.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/chefVizInit.d.ts",
+      "import": "./dist/chefVizInit.js"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "prepublishOnly": "pnpm build"
   },
   "dependencies": {
-    "@vizstro/shared": "workspace:*"
+    "@vizstro/shared": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

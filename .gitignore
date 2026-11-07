@@ -11,6 +11,9 @@ build
 .next
 out
 
+packages/engine-foh/out/
+
 # Vizstro dependency graph cache
 vizstro/dependency-graph-cache.json
+
 

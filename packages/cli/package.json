@@ -1,26 +1,42 @@
 {
   "name": "@vizstro/cli",
   "version": "0.1.0",
-  "private": true,
+  "description": "Vizstro CLI — local-first visual regression testing",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/derekrdrill/vizstro.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "bin": {
     "viz": "./dist/index.js"
   },
   "main": "./dist/index.js",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "prepublishOnly": "pnpm build"
   },
   "dependencies": {
-    "@vizstro/core": "workspace:*",
-    "@vizstro/engine-boh": "workspace:*",
-    "@vizstro/engine-foh": "workspace:*",
-    "@vizstro/shared": "workspace:*",
+    "@vizstro/core": "workspace:^",
+    "@vizstro/engine-boh": "workspace:^",
+    "@vizstro/engine-foh": "workspace:^",
+    "@vizstro/shared": "workspace:^",
     "commander": "^12.1.0"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
     "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }
