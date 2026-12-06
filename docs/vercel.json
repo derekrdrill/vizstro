@@ -1,0 +1,5 @@
+{
+  "framework": "nextjs",
+  "installCommand": "cd .. && pnpm install --filter @vizstro/docs...",
+  "buildCommand": "cd .. && pnpm --filter @vizstro/engine-foh build && pnpm --filter @vizstro/docs build"
+}

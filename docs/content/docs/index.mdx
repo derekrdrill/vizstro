@@ -1,0 +1,30 @@
+---
+title: Introduction
+description: Local-first visual regression testing for Storybook
+---
+
+**Vizstro** is the visual testing bistro — local-first visual regression for **Storybook**. Sync baselines from a git ref, diff your branch, and open an interactive report. The same CLI runs on a laptop and in GitHub Actions. There is no Vizstro cloud.
+
+Built by **Chef Vizcenzo** (init/config), **Sous Tess** (sync + Playwright capture/diff), and **Diffany the Expo** (static report). Those names are optional CLI color (`bistroMode`); the roles are the packages.
+
+## Why local-first?
+
+Local-first means capture, compare, and review stay on machines you control — **not** laptop-only. CI is the same `viz sync` → `viz diff` loop; the report is static HTML you serve locally (`viz report`) or download as a CI artifact zip.
+
+That differs from hosted visual tools that upload screenshots to a third-party cloud for comparison and review.
+
+Stories classify as **added** (no baseline yet — a new story to review, not a red infra fail), **changed**, **removed**, or **errored**.
+
+## Typical loop
+
+1. **`viz sync`** — pull (or generate) baselines from `baselineRef`
+2. Change UI on your feature branch
+3. **`viz diff`** — build Storybook for this checkout, screenshot stories, compare
+4. **`viz report`** — open Diffany for expected / actual / diff review
+
+Same loop in [CI](/docs/ci). Or land the change and let the next `sync` pick up the updated baseline from `baselineRef`.
+
+## Try it
+
+- [Getting started](/docs/getting-started) — install, init, first sync/diff/report
+- [Live demo](/demo/) — click around a fixture Diffany report

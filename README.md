@@ -2,9 +2,13 @@
 
 > The visual testing bistro 👨‍🍳
 
-Local-first visual regression testing for **Storybook**. Sync baselines from a git ref, diff your branch, open an interactive report — without giving up control of your kitchen.
+Local-first visual regression testing for **Storybook**. The same CLI runs on a laptop and in CI — capture, compare, and review stay on machines you control. There is no Vizstro cloud.
 
-Built by **Chef Vizcenzo**, **Sous Tess**, and **Diffany the Expo**.
+Built by **Chef Vizcenzo** (init/config), **Sous Tess** (sync + Playwright capture/diff), and **Diffany the Expo** (static report). Those names color the terminal when `bistroMode` is on; the packages are the roles.
+
+[Docs](https://vizstrodocs.vercel.app/docs) · [Live demo](https://vizstrodocs.vercel.app/demo/)
+
+![Diffany report — changed story on the slider tab, plus added and removed](.github/diffany-report.png)
 
 ## Prerequisites
 
@@ -68,9 +72,11 @@ viz sync
 | ---------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
 | **`viz sync`**   | Start of a feature / in CI before diff | Pulls baselines from `baselineRef` (or generates them from that ref if none are committed) |
 | **`viz diff`**   | On your feature branch                 | Builds Storybook for **this** checkout, screenshots stories, compares to baselines         |
-| **`viz report`** | After a diff with failures             | Serves the static Diffany UI for expected / actual / diff review                           |
+| **`viz report`** | After `viz diff`                       | Serves the static Diffany UI (`vizstro/report`) for expected / actual / diff review        |
 
-Typical loop: `sync` → change UI → `diff` → `report` → fix, or land the change and let the next `sync` pick up the updated baseline from `baselineRef`.
+Typical loop: `sync` → change UI → `diff` → `report` → fix, or land the change and let the next `sync` pick up the updated baseline from `baselineRef`. Same loop in GitHub Actions.
+
+Diffs classify as **added** (no baseline yet — a new story to review, not an infra fail), **changed**, **removed**, or **errored**. `viz diff` exits `1` when any of those deltas or errors are present.
 
 ## Commands
 
@@ -95,6 +101,10 @@ viz report
 {
   "baselineRef": "main",
   "bistroMode": true,
+  "report": {
+    "defaultCollapsed": false,
+    "groupByHierarchy": true
+  },
   "storybook": {
     "indexPath": "./storybook-static/index.json",
     "port": 6006
@@ -102,12 +112,14 @@ viz report
 }
 ```
 
-| Field                 | Meaning                                                             |
-| --------------------- | ------------------------------------------------------------------- |
-| `baselineRef`         | Git branch/ref `viz sync` uses (e.g. `main`, `release/1.x`)         |
-| `bistroMode`          | Character-flavored CLI copy (`true` by default)                     |
-| `storybook.indexPath` | Path to Storybook’s `index.json` after `storybook:build`            |
-| `storybook.port`      | Local port used while serving the static Storybook for capture/diff |
+| Field                     | Meaning                                                                                                                |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `baselineRef`             | Git branch/ref `viz sync` uses (e.g. `main`, `release/1.x`)                                                            |
+| `bistroMode`              | Character-flavored CLI copy (`true` by default). Off = plain logs. Metaphor stays in the terminal, not the Diffany UI. |
+| `report.defaultCollapsed` | Collapse hierarchy groups in Diffany (`false` by default)                                                              |
+| `report.groupByHierarchy` | Group stories by Storybook title path (`true` by default)                                                              |
+| `storybook.indexPath`     | Path to Storybook’s `index.json` after `storybook:build`                                                               |
+| `storybook.port`          | Local port used while serving the static Storybook for capture/diff                                                    |
 
 Baselines live under `./vizstro/baselines` (fixed path — not configurable).
 
@@ -151,16 +163,56 @@ Either way, commit baselines on `baselineRef` (e.g. `main`). Feature branches ru
 
 This isn’t a `vizstro.config.json` setting — it’s just `.gitignore` + whether you commit the folder. Sync already handles both: checkout if present, otherwise generate from the ref.
 
-## CI (sketch)
+## CI
 
-No hosted Vizstro infra required for the basic loop:
+Same CLI as locally: `viz sync` → `viz diff`. `viz diff` is the gate — it exits `1` on added, changed, or removed stories, or on errored stories. Upload `vizstro/report` as a workflow artifact; reviewers download that zip from the Actions run. Vizstro does not post PR comments, ship an official GitHub Action, or host a preview URL.
 
-1. Checkout the PR
-2. `viz sync` (baselines from `baselineRef`)
-3. `viz diff`
-4. Upload `vizstro/` report output (or your report dir) as a workflow artifact; link it from the PR
+```yaml
+name: Vizstro
 
-Ephemeral hosted preview URLs are optional later — the report is static HTML.
+on:
+  pull_request:
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Sync baselines
+        run: npx viz sync
+
+      - name: Diff
+        run: npx viz diff
+        continue-on-error: true
+        id: diff
+
+      - name: Upload Diffany report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vizstro-report
+          path: vizstro/report
+          if-no-files-found: ignore
+
+      - name: Fail if visual changes
+        if: steps.diff.outcome == 'failure'
+        run: exit 1
+```
+
+`continue-on-error` lets the upload run after a failing gate; the last step still fails the job. Adjust install (`npm ci` vs pnpm/yarn) to your repo.
 
 ## Packages
 
@@ -183,8 +235,12 @@ pnpm install
 pnpm build
 pnpm test
 pnpm test:coverage       # text + HTML/LCOV under coverage/
-pnpm publish:packages    # after bumping versions
+pnpm docs:dev            # Fumadocs site (docs/)
+pnpm docs:build
+pnpm publish:packages    # after bumping versions (packages/* only; docs stays private)
 ```
+
+Documentation lives in [`docs/`](docs/) (Fumadocs). Deploy to Vercel with **Root Directory** `docs/`.
 
 `engine-foh` ships Storybook for the Diffany UI. After `pnpm --filter @vizstro/engine-foh build-storybook`, run `viz:sync` / `viz:diff` / `viz:report` in that package to visually regress its own stories (see [`packages/engine-foh/README.md`](packages/engine-foh/README.md)).
 

@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "index",
+    "getting-started",
+    "commands",
+    "configuration",
+    "ci",
+    "reading-the-report",
+    "architecture",
+    "contributing",
+    "[Live demo](/demo/)"
+  ],
+  "title": "Vizstro"
+}

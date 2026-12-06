@@ -1,0 +1,24 @@
+---
+title: Commands
+description: init, sync, diff, report, and DEBUG_VIZSTRO
+---
+
+```text
+viz init
+viz sync [--branch <ref>]     # override config baselineRef for this run
+viz diff                      # compare current branch vs baselines
+viz report
+```
+
+| Command | What it does |
+| --- | --- |
+| **`viz init`** | Writes `vizstro.config.json`, baseline dirs, and `.gitignore` entries |
+| **`viz sync`** | Pulls baselines from `baselineRef`, or generates them from that ref if none are committed. `--branch <ref>` overrides `baselineRef` for this run |
+| **`viz diff`** | Builds Storybook for **this** checkout, screenshots stories, compares to baselines. Exits `1` on added, changed, removed, or errored |
+| **`viz report`** | Serves `vizstro/report` locally at `http://localhost:4177` (needs `diffs.json` from `viz diff`) |
+
+## Environment
+
+| Variable | Effect |
+| --- | --- |
+| `DEBUG_VIZSTRO=1` | Stream raw Storybook / Playwright logs (default CLI is staged + quiet; dumps detail on failure) |

@@ -1,0 +1,35 @@
+---
+title: Architecture
+description: Packages and the sync → capture → diff → report flow
+---
+
+Install **`@vizstro/cli`** only as a consumer — it pulls the rest in.
+
+| Package | Role |
+| --- | --- |
+| `@vizstro/cli` | `viz` binary |
+| `@vizstro/core` | Config + init (Chef Vizcenzo) |
+| `@vizstro/engine-boh` | Sync, capture, diff (Sous Tess) |
+| `@vizstro/engine-foh` | Diffany report UI |
+| `@vizstro/shared` | Types, constants, shared utils |
+
+## Flow
+
+```mermaid
+flowchart LR
+  sync[viz sync] --> baselines[Baselines]
+  baselines --> diff[viz diff]
+  diff --> build[Build Storybook]
+  build --> capture[Screenshot stories]
+  capture --> compare[Compare to baselines]
+  compare --> reportData[diffs.json + media]
+  reportData --> report[viz report]
+  report --> diffany[Diffany UI]
+```
+
+1. **Sync** — checkout or generate baselines from `baselineRef` into `./vizstro/baselines`
+2. **Diff** — build Storybook, serve it, run Playwright screenshots. Live outcomes: **passed / added / changed / errored**. `writeDiffReport` also surfaces **removed** (orphan baselines with no matching current story)
+3. **Report data** — stage expected/actual/diff images and write `diffs.json` / meta under `vizstro/report`
+4. **Report** — copy the Diffany static export, inline data, serve locally (`viz report` on port **4177**) or zip the folder in CI
+
+`viz diff` exits `1` when `added + changed + removed > 0` or `errored > 0`. A missing baseline is **added**, not **errored**.

@@ -1,0 +1,36 @@
+{
+  "name": "@vizstro/docs",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Vizstro documentation (Fumadocs) — not published",
+  "scripts": {
+    "build": "node scripts/generate-demo.mjs && next build",
+    "dev": "node scripts/generate-demo.mjs && next dev",
+    "generate-demo": "node scripts/generate-demo.mjs",
+    "capture-screenshot": "node scripts/capture-screenshot.mjs",
+    "start": "next start",
+    "types:check": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "cn": "^0.5.2",
+    "fumadocs-core": "16.19.11",
+    "fumadocs-mdx": "15.6.6",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.11",
+    "lucide-react": "^1.87.0",
+    "next": "16.5.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "playwright": "^1.57.0",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.7.2"
+  }
+}

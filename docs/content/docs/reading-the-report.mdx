@@ -1,0 +1,36 @@
+---
+title: Reading the report
+description: Diffany categories, tabs, filters, search, and the lightbox
+---
+
+Diffany the Expo’s report is the static UI opened by `viz report` (and the [live demo](/demo/)).
+
+## Categories
+
+| Badge | Meaning |
+| --- | --- |
+| **Added** | New story — no baseline yet. A reviewable delta, not a red infra fail |
+| **Changed** | Pixel mismatch vs baseline (reviewable) |
+| **Removed** | Baseline with no matching current story (orphan) |
+| **Errored** | Infra failure (timeout, crash, missing element) — nothing to compare |
+
+Added / changed / removed are visual deltas to review. Errored is a failure to fix, not a design change. In CI, **both** still fail `viz diff` (exit `1`).
+
+## Card tabs (changed stories)
+
+For a changed story with media, Diffany offers:
+
+- **Side-by-side** — expected vs actual
+- **Diff** — Playwright’s diff image
+- **Expected** / **Actual** — single images
+- **Slider** — wipe between expected and actual
+
+Added and removed stories show a single image (actual or baseline) without the full tab set. Errored stories show a copyable error panel instead of the stage.
+
+## Filters and search
+
+The toolbar filters by category (Changed / Added / Removed / Errored) and searches component labels. Clear resets chips and the query. When grouping is on, Expand all / Collapse all control folder sections.
+
+## Lightbox
+
+**Expand** on a stage opens a zoomable full-screen preview (image, side-by-side, or slider). Click to zoom in, ⌥-click to zoom out, Space + drag to pan, or type a zoom percent.

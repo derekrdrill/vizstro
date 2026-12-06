@@ -1,0 +1,72 @@
+---
+title: Configuration
+description: vizstro.config.json fields and baselines in git
+---
+
+`viz init` writes `vizstro.config.json`:
+
+```json
+{
+  "baselineRef": "main",
+  "bistroMode": true,
+  "report": {
+    "defaultCollapsed": false,
+    "groupByHierarchy": true
+  },
+  "storybook": {
+    "indexPath": "./storybook-static/index.json",
+    "port": 6006
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `baselineRef` | Git branch/ref `viz sync` uses (e.g. `main`, `release/1.x`). Defaults to `main` when omitted |
+| `bistroMode` | Character-flavored CLI copy (`true` by default). Set `false` for plain logs. Metaphor is terminal-only — Diffany does not use the cast names |
+| `storybook.indexPath` | Path to Storybook’s `index.json` after `storybook:build` (**required**) |
+| `storybook.port` | Local port used while serving the static Storybook for capture/diff (**required**) |
+| `report.defaultCollapsed` | Collapse hierarchy groups by default in Diffany (`false` by default) |
+| `report.groupByHierarchy` | Group stories into folders by Storybook title path (`true` by default) |
+
+Baselines live under `./vizstro/baselines` (fixed path — not configurable).
+
+## Baselines in git (or not)
+
+`viz init` appends:
+
+```text
+vizstro/
+vizstro.visual.test.js
+vizstro.reporter.cjs
+playwright.config.vizstro.js
+```
+
+That ignores the whole `vizstro/` tree — including baselines. Pick a mode:
+
+| Mode | What you do | Pros | Cons |
+| --- | --- | --- | --- |
+| **Commit baselines** | Stop ignoring baselines (see below), commit `vizstro/baselines` on your baseline branch | Fast `viz sync` (git checkout); easy to review baseline updates in PRs | Extra binary assets in the repo |
+| **Don’t commit** | Leave `vizstro/` ignored | Smaller repo; no PNG noise in git | Every `viz sync` rebuilds baselines from `baselineRef` (slower) |
+
+**Commit baselines — simplest fix:** remove the `vizstro/` line from `.gitignore`, then ignore only local junk:
+
+```text
+# Vizstro — keep baselines tracked; ignore local output + ephemeral runners
+vizstro/test-results/
+vizstro.visual.test.js
+vizstro.reporter.cjs
+playwright.config.vizstro.js
+```
+
+**Or** keep `vizstro/` and un-ignore baselines:
+
+```text
+vizstro/
+!vizstro/baselines/
+!vizstro/baselines/**
+```
+
+Either way, commit baselines on `baselineRef` (e.g. `main`). Feature branches run `viz sync` then `viz diff`.
+
+This isn’t a `vizstro.config.json` setting — it’s just `.gitignore` + whether you commit the folder. Sync already handles both: checkout if present, otherwise generate from the ref.

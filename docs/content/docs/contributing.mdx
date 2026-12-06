@@ -1,0 +1,48 @@
+---
+title: Contributing
+description: Local dev, linking the CLI, tests, and releases
+---
+
+pnpm workspace monorepo:
+
+```bash
+pnpm install
+pnpm build
+pnpm test
+pnpm test:coverage       # text + HTML/LCOV under coverage/
+pnpm docs:dev            # Fumadocs site
+pnpm docs:build
+```
+
+`engine-foh` ships Storybook for the Diffany UI. After `pnpm --filter @vizstro/engine-foh build-storybook`, run `viz:sync` / `viz:diff` / `viz:report` in that package to visually regress its own stories.
+
+## Link the CLI locally
+
+```bash
+pnpm build
+cd packages/cli && pnpm link --global
+# … in the other project: viz diff
+pnpm uninstall --global @vizstro/cli   # when done
+```
+
+## Tests
+
+```bash
+pnpm test
+pnpm test:watch
+pnpm test:coverage
+```
+
+Unit and Storybook-backed component tests live next to source (`*.test.ts(x)`, `*.stories.tsx`). lint-staged runs related Vitest tests on staged TypeScript files.
+
+## Release
+
+1. Bump **all** package versions together (`packages/*/package.json` and the root `version` if you keep them in lockstep)
+2. Commit and tag (e.g. `v0.3.1`)
+3. Publish:
+
+```bash
+pnpm publish:packages
+```
+
+That builds, then publishes only `./packages/*` (the docs app is `private: true` and outside that filter). Registries do not overwrite an existing version number.

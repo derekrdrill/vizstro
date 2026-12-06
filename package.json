@@ -7,9 +7,9 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "pnpm -r build",
+    "build": "pnpm -r --filter \"./packages/*\" build",
     "clean-vizstro-snapshots": "node scripts/cleanup_vizstro_snapshots.js",
-    "dev": "pnpm -r dev",
+    "dev": "pnpm -r --filter \"./packages/*\" dev",
     "lint": "eslint --cache .",
     "lint:fix": "eslint --cache --fix .",
     "lint:errors": "eslint --cache --quiet .",
@@ -17,6 +17,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
+    "docs:dev": "pnpm --filter @vizstro/docs dev",
+    "docs:build": "pnpm --filter @vizstro/docs build",
     "clean": "pnpm -r clean && rm -rf node_modules",
     "prepare": "husky",
     "publish:packages": "pnpm build && pnpm -r --filter \"./packages/*\" publish --access public"
@@ -47,6 +49,12 @@
     "pnpm": ">=8.0.0"
   },
   "packageManager": "pnpm@8.15.0",
+  "pnpm": {
+    "overrides": {
+      "react": "19.2.3",
+      "react-dom": "19.2.3"
+    }
+  },
   "dependencies": {
     "ora": "^8.1.1"
   }

@@ -1,0 +1,68 @@
+---
+title: CI
+description: GitHub Actions — same CLI, gate on viz diff, upload the report zip
+---
+
+Local-first is not laptop-only. CI uses the same `@vizstro/cli` as a laptop: `viz sync` then `viz diff`. There is no Vizstro cloud, no official GitHub Action, and no hosted report preview.
+
+What exists today:
+
+1. Checkout the PR (`fetch-depth: 0` so `viz sync` can reach `baselineRef`)
+2. `viz sync` — baselines from `baselineRef`
+3. `viz diff` — gate. Exits `1` when `added + changed + removed > 0` or `errored > 0`
+4. Upload **`vizstro/report`** as a workflow artifact
+
+Reviewers open Diffany from that **artifact zip** on the Actions run. Vizstro does not comment on the PR.
+
+A missing baseline is classified **added** (new story to review), not **errored**. It still fails the gate because it is a reviewable delta.
+
+## Workflow
+
+Copy-paste starting point (adjust Node/pnpm/npm and install steps to your repo):
+
+```yaml
+name: Vizstro
+
+on:
+  pull_request:
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Sync baselines
+        run: npx viz sync
+
+      - name: Diff
+        run: npx viz diff
+        continue-on-error: true
+        id: diff
+
+      - name: Upload Diffany report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vizstro-report
+          path: vizstro/report
+          if-no-files-found: ignore
+
+      - name: Fail if visual changes
+        if: steps.diff.outcome == 'failure'
+        run: exit 1
+```
+
+`continue-on-error` is so the artifact still uploads after `viz diff` exits `1`. The last step fails the job. There is no hosted preview URL in this flow.

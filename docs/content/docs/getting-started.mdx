@@ -1,0 +1,69 @@
+---
+title: Getting started
+description: Prerequisites, install, init, and your first sync / diff / report
+---
+
+## Prerequisites
+
+- Node.js **≥ 18**
+- A Storybook project with a **`storybook:build`** script (e.g. `storybook build`)
+- Git (for `viz sync`)
+- Playwright browsers available to the project (`npx playwright install` once if needed)
+
+## Install
+
+**Project (recommended for teams / CI):**
+
+```bash
+npm install -D @vizstro/cli
+# yarn add -D @vizstro/cli
+# pnpm add -D @vizstro/cli
+```
+
+Then use `npx viz …` / `yarn viz …` / `pnpm exec viz …`, or add scripts:
+
+```json
+{
+  "scripts": {
+    "viz:sync": "viz sync",
+    "viz:diff": "viz diff",
+    "viz:report": "viz report"
+  }
+}
+```
+
+**Global (bare `viz` anywhere):**
+
+```bash
+npm install -g @vizstro/cli
+# pnpm add -g @vizstro/cli
+viz --help
+```
+
+> After a new release, reinstall at the new version (`@vizstro/cli@x.y.z` or `@latest`). Registries do **not** overwrite an existing version — republishing the same number won’t update consumers.
+
+## Init
+
+```bash
+viz init
+```
+
+Creates `vizstro.config.json`, the baseline directory structure, and appends Vizstro entries to `.gitignore`.
+
+## First sync / diff / report
+
+```bash
+viz sync                 # baselines from baselineRef (default: main)
+viz diff                 # compare current branch vs baselines
+viz report               # open the interactive Diffany report
+```
+
+First-time / no baselines on the remote yet — on your baseline branch (e.g. `main`):
+
+```bash
+# Generate baselines from the current checkout, then commit & push vizstro/baselines/
+# (if you chose to track them). Feature branches run viz sync + viz diff.
+viz sync
+```
+
+The same commands run in [CI](/docs/ci). See [Configuration](/docs/configuration) for committing vs ignoring baselines.
