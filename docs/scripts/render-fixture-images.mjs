@@ -68,40 +68,27 @@ const shell = ({ inner }) => `<!DOCTYPE html>
       .meta { margin-top: 3px; font-size: 13px; color: #64748b; }
       .btn {
         flex-shrink: 0;
-        border: 1px solid #cbd5e1;
-        background: #fff;
-        color: #0f172a;
+        border: 0;
+        color: #fff;
         font-size: 13px;
-        font-weight: 600;
-        border-radius: 8px;
-        padding: 8px 14px;
+        font-weight: 650;
+        border-radius: 999px;
+        padding: 10px 18px;
         cursor: default;
       }
+      .btn-expected {
+        background: #0ea5e9;
+        box-shadow: 0 8px 16px rgba(14, 165, 233, 0.28);
+      }
       .btn-actual {
-        border-color: transparent;
-        background: #2563eb;
-        color: #fff;
-        padding: 10px 18px;
-        border-radius: 999px;
-        box-shadow: 0 8px 16px rgba(37, 99, 235, 0.28);
+        background: #f59e0b;
+        box-shadow: 0 8px 16px rgba(245, 158, 11, 0.32);
       }
       .btn-diff {
         position: relative;
-        border-color: transparent;
-        background: #2563eb;
+        background: #ff2ebd;
         color: #fff;
-        padding: 10px 18px;
-        border-radius: 999px;
-        outline: 3px solid #ff3cac;
-        box-shadow: 0 0 0 6px rgba(255, 60, 172, 0.35);
-      }
-      .btn-diff::after {
-        content: "";
-        position: absolute;
-        inset: -4px;
-        border-radius: 999px;
-        background: rgba(255, 60, 172, 0.28);
-        pointer-events: none;
+        box-shadow: 0 0 0 4px rgba(255, 46, 189, 0.35);
       }
     </style>
   </head>
@@ -118,7 +105,7 @@ const variants = {
         <div class="name">Justin Case</div>
         <div class="meta">Product designer · justin@studio.app</div>
       </div>
-      <button class="btn">Edit profile</button>
+      <button class="btn btn-expected">Edit profile</button>
     </div>`,
   }),
   actual: shell({

@@ -104,8 +104,35 @@ async function main() {
     const sliderTab = changedCard.getByRole('tab', { name: 'Slider' });
     await sliderTab.click();
     await expectSliderSelected({ sliderTab });
-    await changedCard.getByRole('slider').waitFor();
+    const slider = changedCard.getByRole('slider');
+    await slider.waitFor();
     await changedCard.scrollIntoViewIfNeeded();
+
+    // Park the wipe on the Edit profile pill. The <img> fills the stage with
+    // object-contain, so use the letterboxed bitmap, not the element box.
+    const clickX = await slider.evaluate(node => {
+      const img = node.querySelector('img[alt="Expected"]');
+      if (!(img instanceof HTMLImageElement) || !img.naturalWidth) return null;
+      const rect = node.getBoundingClientRect();
+      const scale = Math.min(rect.width / img.naturalWidth, rect.height / img.naturalHeight);
+      const displayedWidth = img.naturalWidth * scale;
+      const offsetX = (rect.width - displayedWidth) / 2;
+      return offsetX + displayedWidth * 0.76;
+    });
+    const sliderBox = await slider.boundingBox();
+    if (clickX == null || !sliderBox) {
+      throw new Error('Could not resolve slider click target on the fixture button');
+    }
+    await slider.click({
+      position: {
+        x: clickX,
+        y: sliderBox.height / 2,
+      },
+    });
+    const sliderValue = Number(await slider.getAttribute('aria-valuenow'));
+    if (!Number.isFinite(sliderValue) || sliderValue < 52 || sliderValue > 80) {
+      throw new Error(`Expected slider over the button, got aria-valuenow=${sliderValue}`);
+    }
 
     // Keep header + stats, then pin scroll so Changed sits high with Added above and Removed below.
     await page.evaluate(() => {
