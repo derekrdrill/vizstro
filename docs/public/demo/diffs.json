@@ -1,0 +1,40 @@
+[
+  {
+    "actual": "fixtures/actual.png",
+    "diff": "fixtures/diff.png",
+    "diffRatio": 0.01,
+    "error": "Visual diff: 12 pixels changed",
+    "expected": "fixtures/expected.png",
+    "isError": false,
+    "label": "Button › Primary",
+    "pixelsChanged": 12,
+    "storyId": "components-button--primary",
+    "storyName": "Primary",
+    "storyTitle": "Components/Button",
+    "type": "changed"
+  },
+  {
+    "actual": "fixtures/actual.png",
+    "diff": null,
+    "error": null,
+    "expected": null,
+    "isError": false,
+    "label": "Button › Ghost",
+    "storyId": "components-button--ghost",
+    "storyName": "Ghost",
+    "storyTitle": "Components/Button",
+    "type": "new"
+  },
+  {
+    "actual": null,
+    "diff": null,
+    "error": null,
+    "expected": "fixtures/expected.png",
+    "isError": false,
+    "label": "Card › Legacy",
+    "storyId": "components-card--legacy",
+    "storyName": "Legacy",
+    "storyTitle": "Components/Card",
+    "type": "removed"
+  }
+]

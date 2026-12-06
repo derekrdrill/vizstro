@@ -95,8 +95,15 @@ function copyDirSync({ from, to }) {
   }
 }
 
+function hasFohExport() {
+  return fs.existsSync(path.join(engineFohOut, 'index.html'));
+}
+
 function ensureEngineFohBuild() {
-  if (fs.existsSync(path.join(engineFohOut, 'index.html'))) return;
+  if (hasFohExport()) return;
+  // Vercel wraps `next build` as docs' Next 16, which crashes engine-foh (Next 15).
+  // The committed public/demo is used there instead.
+  if (process.env.VERCEL) return;
   console.log('Building @vizstro/engine-foh for the demo report…');
   execSync('pnpm --filter @vizstro/engine-foh build', {
     cwd: repoRoot,
@@ -129,8 +136,16 @@ function hydrateIndexHtml({ reportDir }) {
 function main() {
   ensureEngineFohBuild();
 
-  fs.rmSync(demoDir, { force: true, recursive: true });
-  copyDirSync({ from: engineFohOut, to: demoDir });
+  if (hasFohExport()) {
+    fs.rmSync(demoDir, { force: true, recursive: true });
+    copyDirSync({ from: engineFohOut, to: demoDir });
+  } else if (fs.existsSync(path.join(demoDir, 'index.html'))) {
+    console.log('Using committed demo report (engine-foh export not built).');
+  } else {
+    throw new Error(
+      'No Diffany demo: build @vizstro/engine-foh or commit docs/public/demo.',
+    );
+  }
 
   fs.mkdirSync(publicFixtures, { recursive: true });
   for (const name of ['actual.png', 'diff.png', 'expected.png']) {

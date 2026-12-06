@@ -3,8 +3,6 @@
 
 # generated content
 .source
-/public/demo
-/public/fixtures
 
 # test & build
 /coverage
