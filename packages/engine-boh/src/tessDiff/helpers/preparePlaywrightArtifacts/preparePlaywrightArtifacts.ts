@@ -39,17 +39,29 @@ function preparePlaywrightArtifacts({
   const reporterContent = `const MARKER = '@@VIZ_TEST@@';
 const IS_UPDATE = process.env.VIZSTRO_UPDATE === 'true';
 
-// Classify each finished test so the CLI can distinguish a visual CHANGE
-// (pixel mismatch, amber) from a genuine ERROR (timeout, missing baseline,
-// element not visible, crash — red). A screenshot comparison ALWAYS emits
-// expected/actual/diff image attachments; their presence is the definitive
-// signal of a change. An infra error never gets that far. We avoid matching on
-// Playwright's error wording because it changes between versions (e.g.
-// "Screenshot comparison failed" vs "expect(locator).toHaveScreenshot(...) failed").
-// During baseline capture there is no comparison, so any non-pass is an error.
+// Classify each finished test so the CLI can distinguish:
+//   added   — new story, no baseline yet (amber)
+//   changed — pixel mismatch vs baseline (amber)
+//   errored — infra failure: timeout, crash, element missing (red)
+// A screenshot comparison ALWAYS emits expected/actual/diff image attachments;
+// their presence is the definitive signal of a pixel change. An infra error
+// never gets that far. We avoid matching on Playwright's mismatch wording
+// because it changes between versions. During baseline capture there is no
+// comparison, so any non-pass is an error.
 function classifyOutcome(result) {
   if (result.status === 'passed') return 'passed';
   if (IS_UPDATE) return 'errored';
+
+  const detail = (result.errors || [])
+    .map(function (error) {
+      return (error && (error.message || error.value)) || '';
+    })
+    .join('\\n');
+
+  // New story / missing baseline — a CHANGE (added), never an infra error.
+  if (/VIZSTRO_NEW_STORY|snapshot doesn't exist/i.test(detail)) {
+    return 'added';
+  }
 
   const attachments = result.attachments || [];
   const hasComparisonImage = attachments.some(function (attachment) {
@@ -63,11 +75,6 @@ function classifyOutcome(result) {
   if (hasComparisonImage) return 'changed';
 
   // Fallback: recognize the screenshot assertion by its (version-dependent) text.
-  const detail = (result.errors || [])
-    .map(function (error) {
-      return (error && (error.message || error.value)) || '';
-    })
-    .join('\\n');
   const looksLikeMismatch =
     /tohavescreenshot|screenshot comparison failed|pixels .*are different/i.test(detail);
   return looksLikeMismatch ? 'changed' : 'errored';

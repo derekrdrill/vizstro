@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import {
   DiffanyReportCard,
+  DiffanyReportGallery,
   DiffanyReportGroup,
   DiffanyReportHeader,
   DiffanyReportStatCard,
@@ -51,6 +52,8 @@ export default function ReportPage() {
   // Show expand/collapse whenever grouping is on and snapshots are in view —
   // including during search, and even if results land in a single folder.
   const showGroupControls = Boolean(shouldGroup && hasResults);
+  // Stable across search keystrokes; only chip toggles trigger the gallery fade.
+  const filterTransitionKey = [...active].sort().join('|');
 
   return (
     <div className='app'>
@@ -123,22 +126,20 @@ export default function ReportPage() {
             </div>
           )}
 
-          {shouldShowDiffs && !hasResults && (
-            <div className='empty-state'>
-              <h2 className='empty-state-title'>No matches</h2>
-              <p className='empty-state-subtitle muted'>
-                No components match your search or filters.
-              </p>
-              <button className='report-clear' onClick={clearFilters} type='button'>
-                Clear filters
-              </button>
-            </div>
-          )}
-
-          {shouldShowDiffs &&
-            hasResults &&
-            (shouldGroup && groups
-              ? groups.map(group => (
+          {shouldShowDiffs && (
+            <DiffanyReportGallery transitionKey={filterTransitionKey}>
+              {!hasResults ? (
+                <div className='empty-state'>
+                  <h2 className='empty-state-title'>No matches</h2>
+                  <p className='empty-state-subtitle muted'>
+                    No components match your search or filters.
+                  </p>
+                  <button className='report-clear' onClick={clearFilters} type='button'>
+                    Clear filters
+                  </button>
+                </div>
+              ) : shouldGroup && groups ? (
+                groups.map(group => (
                   <DiffanyReportGroup
                     bulk={bulkToggle}
                     defaultCollapsed={reportConfig.defaultCollapsed}
@@ -146,7 +147,11 @@ export default function ReportPage() {
                     key={group.path}
                   />
                 ))
-              : filtered.map(diff => <DiffanyReportCard diff={diff} key={diff.label} />))}
+              ) : (
+                filtered.map(diff => <DiffanyReportCard diff={diff} key={diff.label} />)
+              )}
+            </DiffanyReportGallery>
+          )}
         </div>
       </main>
     </div>

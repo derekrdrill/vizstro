@@ -135,6 +135,30 @@ test.describe('Visual Regression Tests', () => {
       // choice is based on settled layout (deterministic) — not a render race.
       const snapshotTarget = await resolveSnapshotTarget({ page });
 
+      // Diff mode with --update-snapshots=none does not write an actual PNG when
+      // the baseline is missing — Playwright just errors. Capture the actual
+      // ourselves and fail with a stable marker so the reporter/report can
+      // frame this as ADDED (new story), not an infra error.
+      const isUpdate = process.env.VIZSTRO_UPDATE === 'true';
+      const baselinePath = path.join(
+        projectRoot,
+        'vizstro',
+        'baselines',
+        'vizstro.visual.test.js-snapshots',
+        `${story.id}.png`,
+      );
+      if (!isUpdate && !fs.existsSync(baselinePath)) {
+        const actualDir = path.join(projectRoot, 'vizstro', 'test-results', story.id);
+        fs.mkdirSync(actualDir, { recursive: true });
+        await snapshotTarget.screenshot({
+          animations: 'disabled',
+          path: path.join(actualDir, `${story.id}-actual.png`),
+        });
+        throw new Error(
+          `VIZSTRO_NEW_STORY: No baseline exists for "${story.id}" (new component/story).`,
+        );
+      }
+
       // Compare against (or, in update mode, write) the baseline for this story.
       // Playwright resolves the path via snapshotPathTemplate → {snapshotDir}/{story.id}.png.
       await expect(snapshotTarget).toHaveScreenshot(`${story.id}.png`, {

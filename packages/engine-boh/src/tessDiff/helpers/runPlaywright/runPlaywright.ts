@@ -6,7 +6,7 @@ import parseResults from '../parseResults/parseResults.js';
 
 const REPORTER_MARKER = '@@VIZ_TEST@@';
 
-type ProgressOutcome = 'passed' | 'changed' | 'errored';
+type ProgressOutcome = 'passed' | 'added' | 'changed' | 'removed' | 'errored';
 type ReporterEvent = { duration?: number; outcome?: ProgressOutcome; title?: string };
 
 function buildTitleMap({ stories }: { stories: StoryMeta[] }): Map<string, StoryMeta> {
@@ -48,7 +48,14 @@ async function runPlaywright({
   const progress = createProgressList({
     // Diffs frame non-matches as changes vs errors; capture has no comparison,
     // so a non-pass is simply a failed capture.
-    framing: update ? { errorLabel: 'failed' } : { changeLabel: 'changed', errorLabel: 'errored' },
+    framing: update
+      ? { errorLabel: 'failed' }
+      : {
+          addedLabel: 'added',
+          changeLabel: 'changed',
+          errorLabel: 'errored',
+          removedLabel: 'removed',
+        },
     title: update ? 'Capturing baselines' : 'Comparing components',
     total: stories.length,
   });

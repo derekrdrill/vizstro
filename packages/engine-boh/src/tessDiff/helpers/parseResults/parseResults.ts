@@ -24,8 +24,18 @@ function parseDiffStats({ error }: { error?: string }): {
   };
 }
 
+function isNewStoryError({ error }: { error?: string }): boolean {
+  if (!error) return false;
+  return /VIZSTRO_NEW_STORY|snapshot doesn't exist/i.test(error);
+}
+
 function summarizeDiffError({ error }: { error?: string }): string | undefined {
   if (!error) return undefined;
+
+  // Missing baseline = new story to review, not an infra failure message.
+  if (isNewStoryError({ error })) {
+    return 'New story — no baseline yet';
+  }
 
   const { pixelsChanged } = parseDiffStats({ error });
   if (pixelsChanged !== undefined) {

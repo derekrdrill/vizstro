@@ -62,21 +62,23 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
     return () => image.removeEventListener('load', handleLoad);
   }, [primarySrc]);
 
-  const badge =
-    diff.type === 'new'
+  const badge = diff.isError
+    ? { className: 'diff-badge-errored', text: 'Errored' }
+    : diff.type === 'new'
       ? { className: 'diff-badge-new', text: 'Added' }
       : diff.type === 'removed'
         ? { className: 'diff-badge-removed', text: 'Removed' }
         : { className: 'diff-badge-updated', text: 'Changed' };
 
   const isRemoved = diff.type === 'removed';
-  const isNew = diff.type === 'new' || (!diff.expected && !diff.diff && !diff.actual);
+  const isNew = diff.type === 'new';
   const hasSingleTabOnly = isNew || isRemoved;
   const availableTabs = hasSingleTabOnly ? [TABS[0]] : TABS;
 
-  // A failed story with no comparable images is an infra/compare error, not a
-  // visual diff — show a readable, copyable error instead of empty toggles.
+  // True infra errors only (isError). Added/removed/changed always render as
+  // visual deltas — even if media is sparse — never the error panel.
   const hasAnyMedia = Boolean(diff.expected || diff.actual || diff.diff);
+  const showErrorPanel = Boolean(diff.isError) && !hasAnyMedia;
 
   const effectiveActiveTab = hasSingleTabOnly ? TAB.SIDE_BY_SIDE : activeTab;
   const activeIndex = Math.max(
@@ -89,7 +91,8 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
   const isExpected = effectiveActiveTab === TAB.EXPECTED;
   const isActual = effectiveActiveTab === TAB.ACTUAL;
   const isSlider = effectiveActiveTab === TAB.SLIDER;
-  const shouldShowSingleImage = isSideBySide && hasSingleTabOnly;
+  const singleImageSrc = isRemoved ? diff.expected : diff.actual;
+  const shouldShowSingleImage = isSideBySide && hasSingleTabOnly && Boolean(singleImageSrc);
   const shouldShowSideBySide = isSideBySide && !hasSingleTabOnly;
 
   const hasExpectedImage = Boolean(diff.expected);
@@ -123,12 +126,11 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
   };
 
   const openLightbox = () => {
-    if (shouldShowSingleImage) {
-      const src = `/${isRemoved ? diff.expected : diff.actual}`;
+    if (shouldShowSingleImage && singleImageSrc) {
       open({
         alt: isRemoved ? 'Baseline (removed)' : 'Actual',
         kind: 'image',
-        src,
+        src: `/${singleImageSrc}`,
       });
       return;
     }
@@ -173,7 +175,7 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
         {pixelMetricLabel && <span className='diff-metric'>{pixelMetricLabel}</span>}
       </div>
 
-      {!hasAnyMedia ? (
+      {showErrorPanel ? (
         <DiffanyReportError
           label={diff.label}
           message={diff.error || 'This story failed but produced no comparable images.'}
@@ -224,12 +226,12 @@ export default function DiffanyReportCard({ diff }: DiffanyReportCardProps) {
               style={{ '--stage-aspect': stageAspect ?? undefined } as React.CSSProperties}
             >
               <DiffanyReportExpandControl onExpand={openLightbox} />
-              {shouldShowSingleImage && (
+              {shouldShowSingleImage && singleImageSrc && (
                 <div className='single-image-block'>
                   <div className='side-label'>{isRemoved ? 'Baseline (removed)' : 'Actual'}</div>
                   <DiffanyReportImage
                     alt={isRemoved ? 'Baseline (removed)' : 'Actual'}
-                    src={`/${isRemoved ? diff.expected : diff.actual}`}
+                    src={`/${singleImageSrc}`}
                   />
                 </div>
               )}

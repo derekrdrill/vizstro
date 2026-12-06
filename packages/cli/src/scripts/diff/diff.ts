@@ -14,11 +14,28 @@ function pluralize({ count, word }: { count: number; word: string }): string {
 }
 
 /**
- * Summary vocabulary is deliberate:
- * - CHANGED (amber ●): a visual difference to review — not an error.
- * - ERRORED (red ✗): the run couldn't compare — must be fixed.
- * - passed (green ✓): matched the baseline.
+ * Summary vocabulary / glyphs (no emoji):
+ * - ADDED   (blue   +): new story, no baseline yet
+ * - CHANGED (amber  •): pixel mismatch to review
+ * - REMOVED (orange -): baseline with no matching story
+ * - ERRORED (red    ✗): infra failure — must be fixed
+ * - passed  (green  ✓): matched the baseline
+ * Colors match the Diffany report tokens.
  */
+function entryKindLabel({ entry }: { entry: DiffEntry }): string {
+  if (entry.isError) return 'errored';
+  if (entry.type === 'new') return 'added';
+  if (entry.type === 'removed') return 'removed';
+  return 'changed';
+}
+
+function entrySymbol({ entry }: { entry: DiffEntry }): string {
+  if (entry.isError) return colors.red(SYMBOLS.failure);
+  if (entry.type === 'new') return colors.blue(SYMBOLS.added);
+  if (entry.type === 'removed') return colors.orange(SYMBOLS.removed);
+  return colors.yellow(SYMBOLS.bullet);
+}
+
 function printSummary({ entries, meta }: { entries: DiffEntry[]; meta: ReportMeta }): void {
   const changeCount = meta.added + meta.changed + meta.removed;
   const errorCount = meta.errored;
@@ -37,21 +54,42 @@ function printSummary({ entries, meta }: { entries: DiffEntry[]; meta: ReportMet
     return;
   }
 
-  if (changeCount > 0) {
-    process.stdout.write(
-      `${colors.yellow(SYMBOLS.bullet)} ${colors.bold(`${pluralize({ count: changeCount, word: 'component' })} changed`)} ${colors.dim(`(${meta.passed}/${meta.total} unchanged)`)}\n`,
+  const lines: string[] = [];
+  if (meta.added > 0) {
+    lines.push(
+      `${colors.blue(SYMBOLS.added)} ${colors.bold(`${pluralize({ count: meta.added, word: 'component' })} added`)}`,
+    );
+  }
+  if (meta.changed > 0) {
+    lines.push(
+      `${colors.yellow(SYMBOLS.bullet)} ${colors.bold(`${pluralize({ count: meta.changed, word: 'component' })} changed`)}`,
+    );
+  }
+  if (meta.removed > 0) {
+    lines.push(
+      `${colors.orange(SYMBOLS.removed)} ${colors.bold(`${pluralize({ count: meta.removed, word: 'component' })} removed`)}`,
     );
   }
   if (errorCount > 0) {
-    process.stdout.write(
-      `${colors.red(SYMBOLS.failure)} ${colors.bold(`${pluralize({ count: errorCount, word: 'component' })} errored`)}\n`,
+    lines.push(
+      `${colors.red(SYMBOLS.failure)} ${colors.bold(`${pluralize({ count: errorCount, word: 'component' })} errored`)}`,
     );
+  }
+  const unchanged = colors.dim(`(${meta.passed}/${meta.total} unchanged)`);
+  if (lines.length > 0) {
+    lines[lines.length - 1] = `${lines[lines.length - 1]} ${unchanged}`;
+  }
+  for (const line of lines) {
+    process.stdout.write(`${line}\n`);
   }
 
   process.stdout.write('\n');
   for (const entry of entries) {
-    const symbol = entry.isError ? colors.red(SYMBOLS.failure) : colors.yellow(SYMBOLS.bullet);
-    const detail = entry.error ? ` ${colors.dim(`— ${entry.error}`)}` : '';
+    const symbol = entrySymbol({ entry });
+    const kind = entryKindLabel({ entry });
+    const detail = entry.error
+      ? ` ${colors.dim(`— ${entry.error}`)}`
+      : ` ${colors.dim(`— ${kind}`)}`;
     process.stdout.write(`  ${symbol} ${entry.label}${detail}\n`);
   }
 

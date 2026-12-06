@@ -4,19 +4,12 @@ import type { DiffCategory } from '../../hooks/useDiffanyReportFilters';
 import cn from '../../utils/cn';
 import DiffanyReportGroupControls from '../DiffanyReportGroupControls/DiffanyReportGroupControls';
 
-const CHIPS: { category: DiffCategory; label: string }[] = [
-  { category: 'changed', label: 'Changed' },
-  { category: 'new', label: 'Added' },
-  { category: 'removed', label: 'Removed' },
-  { category: 'errored', label: 'Errored' },
+const CHIPS: { badgeClassName: string; category: DiffCategory; label: string }[] = [
+  { badgeClassName: 'diff-badge-updated', category: 'changed', label: 'Changed' },
+  { badgeClassName: 'diff-badge-new', category: 'new', label: 'Added' },
+  { badgeClassName: 'diff-badge-removed', category: 'removed', label: 'Removed' },
+  { badgeClassName: 'diff-badge-errored', category: 'errored', label: 'Errored' },
 ];
-
-const CHIP_ACTIVE: Record<DiffCategory, string> = {
-  changed: 'bg-[var(--changed)] border-[var(--changed)] text-[var(--surface-base)]',
-  errored: 'bg-[var(--removed)] border-[var(--removed)] text-[var(--surface-base)]',
-  new: 'bg-[var(--added)] border-[var(--added)] text-[var(--surface-base)]',
-  removed: 'bg-[var(--removed)] border-[var(--removed)] text-[var(--surface-base)]',
-};
 
 type DiffanyReportToolbarProps = {
   active: Set<DiffCategory>;
@@ -52,6 +45,7 @@ export default function DiffanyReportToolbar({
         'bg-[var(--surface-raised)] border border-[var(--border-subtle)]',
       )}
     >
+      {/* Search owns Clear + match count so the chip/actions row never shifts. */}
       <div className='relative flex items-center flex-1 min-w-[200px]'>
         <span
           aria-hidden='true'
@@ -62,7 +56,7 @@ export default function DiffanyReportToolbar({
         <input
           aria-label='Search components'
           className={cn(
-            'w-full rounded-lg py-2 pl-9 pr-3 text-sm outline-none box-border',
+            'w-full rounded-lg py-2 pl-9 pr-[7.5rem] text-sm outline-none box-border',
             'text-[var(--text-primary)] bg-[var(--surface-inset)] border border-[var(--border-subtle)]',
             'placeholder:text-[var(--text-faint)]',
             'focus-visible:shadow-[0_0_0_2px_var(--accent-strong)] focus-visible:border-transparent',
@@ -72,6 +66,31 @@ export default function DiffanyReportToolbar({
           type='search'
           value={query}
         />
+        {/* Trailing slot is always mounted (invisible when idle) so the row never jumps. */}
+        <div
+          aria-hidden={!isFiltering}
+          className={cn('absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-2', {
+            invisible: !isFiltering,
+          })}
+        >
+          <span className='text-[10px] tabular-nums text-[var(--text-faint)]' role='status'>
+            {matchCount} match{matchCount === 1 ? '' : 'es'}
+          </span>
+          <button
+            className={cn(
+              'rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors outline-none',
+              'text-[var(--text-primary)] bg-[var(--surface-raised)] border border-[var(--border-subtle)]',
+              'hover:bg-[var(--surface-overlay)]',
+              'focus-visible:shadow-[0_0_0_2px_var(--accent-strong)]',
+            )}
+            disabled={!isFiltering}
+            onClick={onClear}
+            tabIndex={isFiltering ? 0 : -1}
+            type='button'
+          >
+            Clear
+          </button>
+        </div>
       </div>
 
       <div aria-label='Filter by type' className='flex flex-wrap items-center gap-2' role='group'>
@@ -82,12 +101,9 @@ export default function DiffanyReportToolbar({
             <button
               aria-pressed={isActive}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold',
-                'cursor-pointer transition-colors outline-none',
-                'text-[var(--text-muted)] bg-[var(--surface-inset)] border border-[var(--border-subtle)]',
-                'hover:enabled:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed',
-                'focus-visible:shadow-[0_0_0_2px_var(--accent-strong)]',
-                { [CHIP_ACTIVE[chip.category]]: isActive },
+                'diff-badge diff-badge-filter',
+                // Selected → same colored pill as the item status; idle stays neutral.
+                isActive ? chip.badgeClassName : 'diff-badge-filter-idle',
               )}
               disabled={count === 0}
               key={chip.category}
@@ -95,44 +111,18 @@ export default function DiffanyReportToolbar({
               type='button'
             >
               {chip.label}
-              <span
-                className={cn(
-                  'rounded-full px-1.5 text-[10px] leading-5 tabular-nums bg-[var(--surface-base)]',
-                  { 'bg-[rgba(2,6,23,0.25)] text-inherit': isActive },
-                )}
-              >
-                {count}
-              </span>
+              <span className='diff-badge-count'>{count}</span>
             </button>
           );
         })}
       </div>
 
-      {(hasGroupControls || isFiltering) && (
-        <div className='flex items-center gap-3 ml-auto'>
+      {hasGroupControls && (
+        <div className='flex items-center ml-auto'>
           {onExpandAll && onCollapseAll && (
             <DiffanyReportGroupControls onCollapseAll={onCollapseAll} onExpandAll={onExpandAll} />
           )}
-          {isFiltering && (
-            <button
-              className={cn(
-                'rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors outline-none',
-                'text-[var(--text-primary)] bg-[var(--surface-inset)] border border-[var(--border-subtle)]',
-                'hover:bg-[var(--surface-overlay)]',
-              )}
-              onClick={onClear}
-              type='button'
-            >
-              Clear
-            </button>
-          )}
         </div>
-      )}
-
-      {isFiltering && (
-        <p className='w-full text-xs m-0 text-[var(--text-muted)]' role='status'>
-          {matchCount} match{matchCount === 1 ? '' : 'es'}
-        </p>
       )}
     </div>
   );

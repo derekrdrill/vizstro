@@ -16,8 +16,8 @@ type DiffEntry = {
   diffRatio?: number | null;
   error?: string | null;
   expected?: string | null;
-  // true = the run could not produce a comparison (crash / timeout / missing
-  // snapshot) → an ERROR to fix. false = a real visual CHANGE to review.
+  // true = the run could not produce a comparison (crash / timeout) → an ERROR
+  // to fix. false = a real visual CHANGE to review (added / changed / removed).
   isError: boolean;
   label: string;
   pixelsChanged?: number | null;
@@ -112,10 +112,30 @@ function copyIfExists({
   return true;
 }
 
+function isNewStorySignal({ error }: { error?: string | null }): boolean {
+  if (!error) return false;
+  return /VIZSTRO_NEW_STORY|snapshot doesn't exist|no baseline yet/i.test(error);
+}
+
+function storyLabel({
+  storyId,
+  storyName,
+  storyTitle,
+}: {
+  storyId: string;
+  storyName?: string | null;
+  storyTitle?: string | null;
+}): string {
+  if (storyTitle && storyName) return `${storyTitle} › ${storyName}`;
+  return storyTitle || storyName || storyId;
+}
+
 /**
  * Builds Diffany report data from a diff run:
  * - stages expected/actual/diff images under vizstro/report/test-results
  * - writes vizstro/report/diffs.json for the report UI
+ * - classifies each entry as added / changed / removed / errored
+ * - surfaces orphan baselines (story deleted) as removed
  */
 function writeDiffReport({
   projectRoot = process.cwd(),
@@ -139,6 +159,7 @@ function writeDiffReport({
   fs.mkdirSync(reportDir, { recursive: true });
 
   const failedResults = results.filter(result => !result.passed);
+  const currentStoryIds = new Set(results.map(result => result.storyId));
   const entries: DiffEntry[] = [];
 
   for (const result of failedResults) {
@@ -155,6 +176,7 @@ function writeDiffReport({
       rootDir: testResultsDir,
     });
     const expectedSource = path.join(baselineSnapshotsDir, `${storyId}.png`);
+    const baselineExists = fs.existsSync(expectedSource);
 
     const hasActual = copyIfExists({
       destination: path.join(storyMediaDir, 'actual.png'),
@@ -166,26 +188,37 @@ function writeDiffReport({
     });
     const hasExpected = copyIfExists({
       destination: path.join(storyMediaDir, 'expected.png'),
-      source: fs.existsSync(expectedSource) ? expectedSource : null,
+      source: baselineExists ? expectedSource : null,
     });
 
-    const type: DiffEntry['type'] =
-      !hasExpected && hasActual ? 'new' : !hasActual && hasExpected ? 'removed' : 'changed';
+    // No baseline (+ actual and/or an explicit new-story signal) → added.
+    // Baseline only, no actual → removed (rare via Playwright; orphans handled below).
+    // Otherwise a pixel mismatch → changed.
+    const isNew = !hasExpected && (hasActual || isNewStorySignal({ error: result.error }));
 
-    // No comparable media at all = the run couldn't compare this story.
-    const isError = !hasActual && !hasDiff && !hasExpected;
+    const type: DiffEntry['type'] = isNew
+      ? 'new'
+      : !hasActual && hasExpected
+        ? 'removed'
+        : 'changed';
+
+    // True infra errors only: nothing to review. Added / changed / removed are
+    // always reviewable deltas — never conflated with timeouts/crashes.
+    const isError = type === 'changed' && !hasActual && !hasDiff && !hasExpected;
 
     entries.push({
       actual: hasActual ? `${VIZSTRO_RESULTS_SUBPATH}/${storyId}/actual.png` : null,
       diff: hasDiff ? `${VIZSTRO_RESULTS_SUBPATH}/${storyId}/diff.png` : null,
       diffRatio: result.diffRatio ?? null,
-      error: result.error ?? null,
+      // Keep pixel-diff detail for changed; clear noise for added/removed.
+      error: type === 'changed' || isError ? (result.error ?? null) : null,
       expected: hasExpected ? `${VIZSTRO_RESULTS_SUBPATH}/${storyId}/expected.png` : null,
       isError,
-      label:
-        result.storyTitle && result.storyName
-          ? `${result.storyTitle} › ${result.storyName}`
-          : result.storyTitle || result.storyName || storyId,
+      label: storyLabel({
+        storyId,
+        storyName: result.storyName,
+        storyTitle: result.storyTitle,
+      }),
       pixelsChanged: result.pixelsChanged ?? null,
       storyId,
       storyName: result.storyName ?? null,
@@ -194,13 +227,46 @@ function writeDiffReport({
     });
   }
 
+  // Orphan baselines: PNG on disk with no matching current story → removed.
+  if (fs.existsSync(baselineSnapshotsDir)) {
+    for (const entry of fs.readdirSync(baselineSnapshotsDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.png')) continue;
+
+      const storyId = entry.name.replace(/\.png$/i, '');
+      if (currentStoryIds.has(storyId)) continue;
+
+      const storyMediaDir = path.join(mediaRoot, storyId);
+      fs.mkdirSync(storyMediaDir, { recursive: true });
+      const hasExpected = copyIfExists({
+        destination: path.join(storyMediaDir, 'expected.png'),
+        source: path.join(baselineSnapshotsDir, entry.name),
+      });
+
+      entries.push({
+        actual: null,
+        diff: null,
+        diffRatio: null,
+        error: null,
+        expected: hasExpected ? `${VIZSTRO_RESULTS_SUBPATH}/${storyId}/expected.png` : null,
+        isError: false,
+        label: storyId,
+        pixelsChanged: null,
+        storyId,
+        storyName: null,
+        storyTitle: null,
+        type: 'removed',
+      });
+    }
+  }
+
   const diffsPath = path.join(reportDir, VIZSTRO_DIFFS_JSON_FILENAME);
   fs.writeFileSync(diffsPath, `${JSON.stringify(entries, null, 2)}\n`, 'utf8');
 
   const total = results.length;
   const failed = failedResults.length;
   // Changes (added/updated/removed) are counted from entries that actually
-  // produced media; errors are counted separately so the two never conflate.
+  // produced a reviewable delta; errors are counted separately so the two
+  // never conflate.
   const changeEntries = entries.filter(entry => !entry.isError);
   const meta: ReportMeta = {
     added: changeEntries.filter(entry => entry.type === 'new').length,

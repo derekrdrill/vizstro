@@ -2,6 +2,7 @@ import DiffanyLightboxProvider from './DiffanyLightboxProvider/DiffanyLightboxPr
 import DiffanyReportCard from './DiffanyReportCard/DiffanyReportCard';
 import DiffanyReportError from './DiffanyReportError/DiffanyReportError';
 import DiffanyReportExpandControl from './DiffanyReportExpandControl/DiffanyReportExpandControl';
+import DiffanyReportGallery from './DiffanyReportGallery/DiffanyReportGallery';
 import DiffanyReportGroup from './DiffanyReportGroup/DiffanyReportGroup';
 import DiffanyReportGroupControls from './DiffanyReportGroupControls/DiffanyReportGroupControls';
 import DiffanyReportHeader from './DiffanyReportHeader/DiffanyReportHeader';
@@ -18,6 +19,7 @@ export {
   DiffanyReportCard,
   DiffanyReportError,
   DiffanyReportExpandControl,
+  DiffanyReportGallery,
   DiffanyReportGroup,
   DiffanyReportGroupControls,
   DiffanyReportHeader,

@@ -18,17 +18,26 @@
   --text-muted: #94a3b8;
   --text-faint: #64748b;
 
-  /* Accent */
+  /* Accent (total / brand) — cyan, distinct from royal-blue added */
   --accent: #38bdf8;
   --accent-strong: #0ea5e9;
 
-  /* Semantic */
-  --added: #34d399;
-  --added-surface: rgba(16, 185, 129, 0.12);
+  /*
+   * Semantic palette — kept in lockstep with the CLI (stageRenderer colors):
+   *   added   royal blue  |  changed  amber  |  removed  orange
+   *   errored red         |  success  green (pass / all-clear only)
+   * Orange (removed) vs red (errored) so reviewable deletes never read as infra failures.
+   */
+  --added: #4169e1;
+  --added-surface: rgba(65, 105, 225, 0.14);
   --changed: #f5c451;
   --changed-surface: rgba(234, 179, 8, 0.12);
-  --removed: #f87171;
-  --removed-surface: rgba(248, 113, 113, 0.12);
+  --removed: #fb923c;
+  --removed-surface: rgba(251, 146, 60, 0.14);
+  --errored: #f87171;
+  --errored-surface: rgba(248, 113, 113, 0.12);
+  --success: #34d399;
+  --success-surface: rgba(16, 185, 129, 0.12);
 
   /* Radius + shadow */
   --radius-sm: 8px;
@@ -142,14 +151,14 @@ body {
   }
 
   .status-pill-pass {
-    color: var(--added);
-    background: var(--added-surface);
+    color: var(--success);
+    background: var(--success-surface);
     border-color: rgba(52, 211, 153, 0.35);
   }
 
   .status-pill-fail {
-    color: var(--removed);
-    background: var(--removed-surface);
+    color: var(--errored);
+    background: var(--errored-surface);
     border-color: rgba(248, 113, 113, 0.35);
   }
 
@@ -164,28 +173,28 @@ body {
   }
 
   .stat-grid {
-    @apply grid gap-3 mt-6 mb-2;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    @apply grid gap-2 mt-4 mb-1;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
   }
 
   .stat-card {
-    @apply relative flex flex-col gap-1 overflow-hidden rounded-xl p-4 box-border;
+    @apply relative flex flex-col gap-0.5 overflow-hidden rounded-lg px-3 py-2 box-border;
     background: var(--surface-raised);
     border: 1px solid var(--border-subtle);
   }
 
   .stat-card-accent {
-    @apply absolute left-0 top-0 h-full w-1;
+    @apply absolute left-0 top-0 h-full w-0.5;
     background: var(--text-faint);
   }
 
   .stat-card-count {
-    @apply text-3xl font-bold leading-none tabular-nums;
+    @apply text-xl font-bold leading-none tabular-nums;
     color: var(--text-primary);
   }
 
   .stat-card-label {
-    @apply text-xs font-semibold uppercase tracking-wider;
+    @apply text-[10px] font-semibold uppercase tracking-wider;
     color: var(--text-muted);
   }
 
@@ -206,7 +215,7 @@ body {
   }
 
   .stat-card-errored .stat-card-accent {
-    background: var(--removed);
+    background: var(--errored);
   }
 
   .empty-state {
@@ -217,8 +226,8 @@ body {
     @apply grid place-items-center text-3xl rounded-full;
     width: 72px;
     height: 72px;
-    color: var(--added);
-    background: var(--added-surface);
+    color: var(--success);
+    background: var(--success-surface);
     border: 1px solid rgba(52, 211, 153, 0.35);
   }
 
@@ -233,6 +242,22 @@ body {
 
   .gallery {
     @apply w-full my-8 pb-8 box-border;
+  }
+
+  /* Brief opacity dip on filter chip swaps — masks flicker without a dissolve. */
+  .gallery-fade {
+    transition: opacity var(--gallery-fade-ms, 70ms) ease;
+    opacity: 1;
+  }
+
+  .gallery-fade-dimmed {
+    opacity: 0.45;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gallery-fade {
+      transition: none;
+    }
   }
 
   .centered {
@@ -262,26 +287,65 @@ body {
   }
 
   .diff-badge {
-    @apply inline-flex items-center justify-center rounded-full px-3 py-1.5 font-bold text-xs uppercase tracking-wide;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 font-bold text-xs uppercase tracking-wide;
     border: 1px solid transparent;
   }
 
   .diff-badge-new {
     color: var(--added);
     background: var(--added-surface);
-    border-color: rgba(52, 211, 153, 0.35);
+    border-color: rgba(65, 105, 225, 0.4);
   }
 
   .diff-badge-removed {
     color: var(--removed);
     background: var(--removed-surface);
-    border-color: rgba(248, 113, 113, 0.35);
+    border-color: rgba(251, 146, 60, 0.4);
   }
 
   .diff-badge-updated {
     color: var(--changed);
     background: var(--changed-surface);
     border-color: rgba(234, 179, 8, 0.35);
+  }
+
+  .diff-badge-errored {
+    color: var(--errored);
+    background: var(--errored-surface);
+    border-color: rgba(248, 113, 113, 0.4);
+  }
+
+  /* Filter chips: neutral when idle, item-status badge colors when selected. */
+  .diff-badge-filter {
+    @apply cursor-pointer outline-none;
+    transition:
+      color 160ms ease,
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+
+  .diff-badge-filter:disabled {
+    @apply opacity-40 cursor-not-allowed;
+  }
+
+  .diff-badge-filter:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent-strong);
+  }
+
+  .diff-badge-filter-idle {
+    color: var(--text-muted);
+    background: var(--surface-inset);
+    border-color: var(--border-subtle);
+  }
+
+  .diff-badge-filter-idle:hover:enabled {
+    color: var(--text-primary);
+  }
+
+  .diff-badge-count {
+    @apply rounded-full px-1.5 text-[10px] leading-5 font-bold tabular-nums normal-case tracking-normal;
+    color: inherit;
+    background: color-mix(in srgb, currentColor 16%, transparent);
   }
 
   .diff-metric {
@@ -293,7 +357,7 @@ body {
 
   .diff-error {
     @apply flex flex-col gap-3 rounded-lg p-4 box-border;
-    background: var(--removed-surface);
+    background: var(--errored-surface);
     border: 1px solid rgba(248, 113, 113, 0.35);
   }
 
@@ -303,7 +367,7 @@ body {
 
   .diff-error-title {
     @apply font-semibold text-sm;
-    color: var(--removed);
+    color: var(--errored);
   }
 
   .diff-error-copy {

@@ -11,8 +11,9 @@ type DiffanyReportErrorProps = {
 
 /**
  * Shown in place of the image stage when a story failed without usable media
- * (infra error, missing baseline, crash). Keeps the same card chrome but gives
- * a readable, copyable error instead of empty compare toggles.
+ * (infra error: timeout, crash, element not visible). Keeps the same card
+ * chrome but gives a readable, copyable error instead of empty compare toggles.
+ * New / removed / changed stories are never routed here.
  */
 export default function DiffanyReportError({ label, message }: DiffanyReportErrorProps) {
   const [copied, setCopied] = useState(false);

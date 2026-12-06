@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { startTransition, useMemo, useState } from 'react';
 import type { DiffEntry } from '../types';
 
 export type DiffCategory = 'changed' | 'errored' | 'new' | 'removed';
@@ -30,18 +30,24 @@ export default function useDiffanyReportFilters({ diffs }: { diffs: DiffEntry[] 
     return base;
   }, [diffs]);
 
+  // Defer the gallery recompute so chip presses stay snappy; the gallery
+  // crossfade (DiffanyReportGallery) handles the visual soften.
   const toggleCategory = ({ category }: { category: DiffCategory }) => {
-    setActive(previous => {
-      const next = new Set(previous);
-      if (next.has(category)) next.delete(category);
-      else next.add(category);
-      return next;
+    startTransition(() => {
+      setActive(previous => {
+        const next = new Set(previous);
+        if (next.has(category)) next.delete(category);
+        else next.add(category);
+        return next;
+      });
     });
   };
 
   const clearFilters = () => {
-    setActive(new Set());
-    setQuery('');
+    startTransition(() => {
+      setActive(new Set());
+      setQuery('');
+    });
   };
 
   const filtered = useMemo(() => {

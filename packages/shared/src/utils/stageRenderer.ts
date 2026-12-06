@@ -11,10 +11,12 @@ const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', 
 const SPINNER_INTERVAL_MS = 80;
 
 const SYMBOLS = {
+  added: '+',
   arrow: '▸',
   bullet: '•',
   failure: '✗',
   pending: '◦',
+  removed: '-',
   success: '✓',
 } as const;
 
@@ -26,12 +28,19 @@ function paint({ code, text }: { code: string; text: string }): string {
   return `\u001b[${code}m${text}\u001b[0m`;
 }
 
+// Palette kept in lockstep with engine-foh report tokens (globals.css).
 const colors = {
+  // added — royal blue #4169E1
+  blue: (text: string) => paint({ code: '38;2;65;105;225', text }),
   bold: (text: string) => paint({ code: '1', text }),
   cyan: (text: string) => paint({ code: '36', text }),
   dim: (text: string) => paint({ code: '2', text }),
   green: (text: string) => paint({ code: '32', text }),
+  // removed — orange #FB923C (not error-red, so deletes ≠ infra failures)
+  orange: (text: string) => paint({ code: '38;2;251;146;60', text }),
+  // errored — red
   red: (text: string) => paint({ code: '31', text }),
+  // changed — amber
   yellow: (text: string) => paint({ code: '33', text }),
 };
 
@@ -108,10 +117,9 @@ function createStage({ label }: { label: string }): Stage {
   };
 }
 
-// Each finished item is one of three outcomes: it matched (passed), it has a
-// visual CHANGE to review (amber •), or it ERRORED before we could compare
-// (red ✗). Keeping these distinct lets the live list mirror the final summary.
-type ProgressOutcome = 'passed' | 'changed' | 'errored';
+// Outcomes mirror the report: matched (passed), ADDED / CHANGED / REMOVED
+// visual deltas to review (amber •), or ERRORED before we could compare (red ✗).
+type ProgressOutcome = 'passed' | 'added' | 'changed' | 'removed' | 'errored';
 
 type ProgressList = {
   done: () => void;
@@ -120,7 +128,12 @@ type ProgressList = {
 
 // Per-run wording for the non-passing outcomes. During a diff a non-match is a
 // CHANGE to review; during baseline capture a non-pass is a genuine failure.
-type ProgressFraming = { changeLabel?: string; errorLabel?: string };
+type ProgressFraming = {
+  addedLabel?: string;
+  changeLabel?: string;
+  errorLabel?: string;
+  removedLabel?: string;
+};
 
 /**
  * A live, streaming list of items (e.g. components) that prints each result as
@@ -136,10 +149,14 @@ function createProgressList({
   total: number;
 }): ProgressList {
   const interactive = isInteractive();
+  const addedLabel = framing?.addedLabel ?? 'added';
   const changeLabel = framing?.changeLabel ?? 'changed';
+  const removedLabel = framing?.removedLabel ?? 'removed';
   const errorLabel = framing?.errorLabel ?? 'failed';
   let completed = 0;
+  let addedCount = 0;
   let changedCount = 0;
+  let removedCount = 0;
   let erroredCount = 0;
   let frameIndex = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -150,7 +167,9 @@ function createProgressList({
     clearLine();
     const counter = colors.dim(`(${completed}/${total})`);
     const tallies: string[] = [];
+    if (addedCount > 0) tallies.push(colors.blue(`${addedCount} ${addedLabel}`));
     if (changedCount > 0) tallies.push(colors.yellow(`${changedCount} ${changeLabel}`));
+    if (removedCount > 0) tallies.push(colors.orange(`${removedCount} ${removedLabel}`));
     if (erroredCount > 0) tallies.push(colors.red(`${erroredCount} ${errorLabel}`));
     const summary = tallies.length > 0 ? ` ${tallies.join(' ')}` : '';
     process.stdout.write(
@@ -169,8 +188,11 @@ function createProgressList({
     outcome: ProgressOutcome,
   ): { icon: string; paint: (text: string) => string } => {
     if (outcome === 'passed') return { icon: SYMBOLS.success, paint: colors.green };
-    if (outcome === 'changed') return { icon: SYMBOLS.bullet, paint: colors.yellow };
-    return { icon: SYMBOLS.failure, paint: colors.red };
+    if (outcome === 'added') return { icon: SYMBOLS.added, paint: colors.blue };
+    if (outcome === 'removed') return { icon: SYMBOLS.removed, paint: colors.orange };
+    if (outcome === 'errored') return { icon: SYMBOLS.failure, paint: colors.red };
+    // changed — reviewable pixel delta
+    return { icon: SYMBOLS.bullet, paint: colors.yellow };
   };
 
   return {
@@ -180,7 +202,9 @@ function createProgressList({
     },
     item: ({ durationMs, label, outcome }) => {
       completed += 1;
+      if (outcome === 'added') addedCount += 1;
       if (outcome === 'changed') changedCount += 1;
+      if (outcome === 'removed') removedCount += 1;
       if (outcome === 'errored') erroredCount += 1;
       const { icon, paint } = paintItem(outcome);
       const duration = durationMs != null ? ` ${colors.dim(formatDuration(durationMs))}` : '';
