@@ -14,25 +14,33 @@
     "lint:fix": "eslint --cache --fix .",
     "lint:errors": "eslint --cache --quiet .",
     "format": "prettier --write .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
     "clean": "pnpm -r clean && rm -rf node_modules",
     "prepare": "husky",
     "publish:packages": "pnpm build && pnpm -r --filter \"./packages/*\" publish --access public"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^20.17.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.14.0",
     "eslint-plugin-perfectionist": "^4.15.1",
     "husky": "^9.1.7",
+    "jsdom": "^29.1.1",
     "lint-staged": "^15.2.11",
     "prettier": "^3.7.4",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.18.2"
+    "typescript-eslint": "^8.18.2",
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,css,scss,md}": [
       "prettier --write",
       "eslint --fix"
-    ]
+    ],
+    "packages/*/src/**/*.{ts,tsx}": "vitest related --run --passWithNoTests"
   },
   "engines": {
     "node": ">=18.0.0",

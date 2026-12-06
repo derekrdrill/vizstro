@@ -151,4 +151,6 @@ function parseResults({
   });
 }
 
+export { parseDiffStats, summarizeDiffError };
+
 export default parseResults;

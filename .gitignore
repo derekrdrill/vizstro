@@ -8,10 +8,13 @@ build
 .env.local
 .husky/_/
 .eslintcache
+.coverage
+coverage
 .next
 out
 
 packages/engine-foh/out/
+storybook-static
 
 # Vizstro dependency graph cache
 vizstro/dependency-graph-cache.json

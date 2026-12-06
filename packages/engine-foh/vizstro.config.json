@@ -1,0 +1,12 @@
+{
+  "baselineRef": "main",
+  "bistroMode": true,
+  "report": {
+    "defaultCollapsed": false,
+    "groupByHierarchy": true
+  },
+  "storybook": {
+    "indexPath": "./storybook-static/index.json",
+    "port": 6006
+  }
+}

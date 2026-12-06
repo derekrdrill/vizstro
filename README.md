@@ -181,8 +181,12 @@ pnpm workspace monorepo:
 ```bash
 pnpm install
 pnpm build
+pnpm test
+pnpm test:coverage       # text + HTML/LCOV under coverage/
 pnpm publish:packages    # after bumping versions
 ```
+
+`engine-foh` ships Storybook for the Diffany UI. After `pnpm --filter @vizstro/engine-foh build-storybook`, run `viz:sync` / `viz:diff` / `viz:report` in that package to visually regress its own stories (see [`packages/engine-foh/README.md`](packages/engine-foh/README.md)).
 
 Local CLI against another project without publishing:
 
