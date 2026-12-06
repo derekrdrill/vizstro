@@ -86,8 +86,8 @@ async function main() {
       viewport: { height: HEIGHT, width: WIDTH },
     });
 
-    await page.goto(`http://127.0.0.1:${port}/demo/`, { waitUntil: 'networkidle' });
-    await page.getByText('Button › Primary').waitFor();
+    await page.goto(`http://127.0.0.1:${port}/demo/index.html`, { waitUntil: 'networkidle' });
+    await page.getByText('Profile › Header').waitFor();
 
     // Compact chrome so Changed (slider) + Added + Removed fit in 1440×900.
     await page.addStyleTag({
@@ -95,12 +95,12 @@ async function main() {
         .report-header { position: static !important; }
         .stat-grid { gap: 0.5rem !important; margin-bottom: 0.35rem !important; }
         .stat-card { padding: 0.5rem 0.75rem !important; }
-        .diff-stage { max-height: 120px !important; }
+        .diff-stage { max-height: 160px !important; }
         .diff-block { margin-bottom: 0.5rem !important; }
       `,
     });
 
-    const changedCard = page.locator('.diff-block').filter({ hasText: 'Button › Primary' });
+    const changedCard = page.locator('.diff-block').filter({ hasText: 'Profile › Header' });
     const sliderTab = changedCard.getByRole('tab', { name: 'Slider' });
     await sliderTab.click();
     await expectSliderSelected({ sliderTab });
@@ -110,7 +110,7 @@ async function main() {
     // Keep header + stats, then pin scroll so Changed sits high with Added above and Removed below.
     await page.evaluate(() => {
       const changed = [...document.querySelectorAll('.diff-block')].find(node =>
-        node.textContent?.includes('Button › Primary'),
+        node.textContent?.includes('Profile › Header'),
       );
       if (!changed) return;
       const top = changed.getBoundingClientRect().top + window.scrollY - 220;
