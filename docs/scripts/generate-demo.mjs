@@ -20,8 +20,10 @@ const publicFixtures = path.join(docsRoot, 'public/fixtures');
 
 const FIXTURE_PATHS = {
   actual: 'fixtures/actual.png',
+  compact: 'fixtures/compact.png',
   diff: 'fixtures/diff.png',
   expected: 'fixtures/expected.png',
+  legacy: 'fixtures/legacy.png',
 };
 
 const diffs = [
@@ -40,7 +42,7 @@ const diffs = [
     type: 'changed',
   },
   {
-    actual: FIXTURE_PATHS.actual,
+    actual: FIXTURE_PATHS.compact,
     diff: null,
     error: null,
     expected: null,
@@ -55,7 +57,7 @@ const diffs = [
     actual: null,
     diff: null,
     error: null,
-    expected: FIXTURE_PATHS.expected,
+    expected: FIXTURE_PATHS.legacy,
     isError: false,
     label: 'Profile › Legacy',
     storyId: 'components-profile--legacy',
@@ -190,7 +192,7 @@ function main() {
   }
 
   fs.mkdirSync(publicFixtures, { recursive: true });
-  for (const name of ['actual.png', 'diff.png', 'expected.png']) {
+  for (const name of ['actual.png', 'compact.png', 'diff.png', 'expected.png', 'legacy.png']) {
     fs.copyFileSync(path.join(fixtureImages, name), path.join(publicFixtures, name));
   }
 

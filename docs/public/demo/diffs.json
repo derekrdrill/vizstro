@@ -14,7 +14,7 @@
     "type": "changed"
   },
   {
-    "actual": "fixtures/actual.png",
+    "actual": "fixtures/compact.png",
     "diff": null,
     "error": null,
     "expected": null,
@@ -29,7 +29,7 @@
     "actual": null,
     "diff": null,
     "error": null,
-    "expected": "fixtures/expected.png",
+    "expected": "fixtures/legacy.png",
     "isError": false,
     "label": "Profile › Legacy",
     "storyId": "components-profile--legacy",
