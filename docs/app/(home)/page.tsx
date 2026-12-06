@@ -18,7 +18,7 @@ export default function HomePage() {
         </Link>
         <Link
           className='rounded-lg border border-fd-border px-4 py-2 text-sm font-semibold'
-          href='/demo/'
+          href='/demo'
         >
           Try the live demo
         </Link>

@@ -13,7 +13,7 @@ export function baseOptions(): BaseLayoutProps {
       {
         active: 'url',
         text: 'Live demo',
-        url: '/demo/',
+        url: '/demo',
       },
     ],
     nav: {

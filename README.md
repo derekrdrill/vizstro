@@ -6,7 +6,7 @@ Local-first visual regression testing for **Storybook**. The same CLI runs on a 
 
 Built by **Chef Vizcenzo** (init/config), **Sous Tess** (sync + Playwright capture/diff), and **Diffany the Expo** (static report). Those names color the terminal when `bistroMode` is on; the packages are the roles.
 
-[Docs](https://vizstrodocs.vercel.app/docs) · [Live demo](https://vizstrodocs.vercel.app/demo/)
+[Docs](https://vizstro.vercel.app/docs) · [Live demo](https://vizstro.vercel.app/demo)
 
 ![Diffany report — changed story on the slider tab, plus added and removed](.github/diffany-report.png)
 

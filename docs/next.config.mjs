@@ -5,14 +5,11 @@ const withMDX = createMDX();
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
-  async redirects() {
-    return [{ destination: '/demo/', permanent: false, source: '/demo' }];
-  },
   async rewrites() {
     return [
       {
         destination: '/demo/index.html',
-        source: '/demo/',
+        source: '/demo',
       },
       {
         source: '/docs/:path*.md',
