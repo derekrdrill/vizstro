@@ -111,8 +111,44 @@ function ensureEngineFohBuild() {
   });
 }
 
+const DEMO_ASSET_PREFIX = '/demo/report-next/';
+
 function toInlineJson({ value }) {
   return JSON.stringify(value ?? null).replace(/</g, '\\u003c');
+}
+
+function rewriteNextAssetUrls({ content }) {
+  return content
+    .replaceAll('./_next/', DEMO_ASSET_PREFIX)
+    .replaceAll('/_next/', DEMO_ASSET_PREFIX);
+}
+
+function rewriteTextFiles({ dir }) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      rewriteTextFiles({ dir: fullPath });
+      continue;
+    }
+    if (!/\.(html|js|css|txt|json|map)$/.test(entry.name)) continue;
+    const content = fs.readFileSync(fullPath, 'utf8');
+    const next = rewriteNextAssetUrls({ content });
+    if (next !== content) fs.writeFileSync(fullPath, next, 'utf8');
+  }
+}
+
+/**
+ * Next.js forbids a `_next` folder under `public/` (conflicts with the host
+ * app). Nested Diffany exports must live under `/demo/report-next` instead.
+ */
+function relocateNextAssets({ reportDir }) {
+  const from = path.join(reportDir, '_next');
+  const to = path.join(reportDir, 'report-next');
+  if (fs.existsSync(from)) {
+    fs.rmSync(to, { force: true, recursive: true });
+    fs.renameSync(from, to);
+  }
+  rewriteTextFiles({ dir: reportDir });
 }
 
 function hydrateIndexHtml({ reportDir }) {
@@ -125,10 +161,16 @@ function hydrateIndexHtml({ reportDir }) {
   const inlineScript = `<script>window.__VIZSTRO__=${toInlineJson({ value: payload })};</script>`;
 
   let html = fs.readFileSync(indexPath, 'utf8');
-  html = html.replace(/"\/_next\//g, '"./_next/');
-  html = html.includes('</head>')
-    ? html.replace('</head>', `${inlineScript}</head>`)
-    : `${inlineScript}${html}`;
+  if (!html.includes('window.__VIZSTRO__')) {
+    html = html.includes('</head>')
+      ? html.replace('</head>', `${inlineScript}</head>`)
+      : `${inlineScript}${html}`;
+  } else {
+    html = html.replace(
+      /window\.__VIZSTRO__=[\s\S]*?;<\/script>/,
+      `window.__VIZSTRO__=${toInlineJson({ value: payload })};</script>`,
+    );
+  }
 
   fs.writeFileSync(indexPath, html, 'utf8');
 }
@@ -159,6 +201,7 @@ function main() {
     `${JSON.stringify(reportConfig, null, 2)}\n`,
   );
 
+  relocateNextAssets({ reportDir: demoDir });
   hydrateIndexHtml({ reportDir: demoDir });
   console.log(`Demo report ready at ${path.relative(repoRoot, demoDir)}`);
 }

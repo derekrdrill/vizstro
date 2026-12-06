@@ -132,7 +132,7 @@
       );
     })(),
     (r.tu = e => r.tt().createScriptURL(e)),
-    (r.p = '/_next/'),
+    (r.p = '/demo/report-next/'),
     (() => {
       var e = { 68: 0, 948: 0 };
       ((r.f.j = (t, o) => {

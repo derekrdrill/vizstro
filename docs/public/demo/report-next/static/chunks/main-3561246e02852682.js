@@ -228,7 +228,7 @@
                 configurable: !0,
               }),
             );
-          let o = r[t].map(t => e + '/_next/' + (0, i.encodeURIPath)(t));
+          let o = r[t].map(t => e + '/demo/report-next/' + (0, i.encodeURIPath)(t));
           return {
             scripts: o
               .filter(e => e.endsWith('.js'))
@@ -470,7 +470,7 @@
               ? (0, a.interpolateAs)(f, h, d).result
               : _;
           let g = (0, i.default)((0, c.removeTrailingSlash)((0, u.addLocale)(m, n)), '.json');
-          return (0, o.addBasePath)('/_next/data/' + this.buildId + g + p, !0);
+          return (0, o.addBasePath)('/demo/report-next/data/' + this.buildId + g + p, !0);
         }
         _isSsg(e) {
           return this.promisedSsgManifest.then(t => t.has(e));
@@ -1497,7 +1497,7 @@
           (0, a.pathHasPrefix)(c.pathname, u) &&
           ((c.pathname = (0, o.removePathPrefix)(c.pathname, u)), (c.basePath = u));
         let f = c.pathname;
-        if (c.pathname.startsWith('/_next/data/') && c.pathname.endsWith('.json')) {
+        if (c.pathname.startsWith('/demo/report-next/data/') && c.pathname.endsWith('.json')) {
           let e = c.pathname
             .replace(/^\/_next\/data\//, '')
             .replace(/\.json$/, '')
@@ -4501,7 +4501,7 @@
           (h = o.defaultLocale));
         let t = o.assetPrefix || '';
         if (
-          (self.__next_set_public_path__('' + t + '/_next/'),
+          (self.__next_set_public_path__('' + t + '/demo/report-next/'),
           (0, T.setConfig)({ serverRuntimeConfig: {}, publicRuntimeConfig: o.runtimeConfig || {} }),
           (a = (0, j.getURL)()),
           (0, D.hasBasePath)(a) && (a = (0, L.removeBasePath)(a)),
@@ -4550,7 +4550,7 @@
                         value: {
                           deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
                           imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
-                          path: '/_next/image',
+                          path: '/demo/report-next/image',
                           loader: 'default',
                           dangerouslyAllowSVG: !1,
                           unoptimized: !0,
@@ -6281,7 +6281,7 @@
           (e.buildId || !e.trailingSlash) && (t = (0, n.removeTrailingSlash)(t)),
           e.buildId &&
             (t = (0, a.addPathSuffix)(
-              (0, o.addPathPrefix)(t, '/_next/data/' + e.buildId),
+              (0, o.addPathPrefix)(t, '/demo/report-next/data/' + e.buildId),
               '/' === e.pathname ? 'index.json' : '.json',
             )),
           (t = (0, o.addPathPrefix)(t, e.basePath)),
@@ -6339,7 +6339,7 @@
         n = {
           deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
           imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
-          path: '/_next/image',
+          path: '/demo/report-next/image',
           loader: 'default',
           loaderFile: '',
           domains: [],
